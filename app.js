@@ -5,7 +5,7 @@ const WD=['So','Mo','Di','Mi','Do','Fr','Sa'],MO=['Jan','Feb','März','Apr','Mai
 const ST={ja:'Zusage',nein:'Absage',vielleicht:'Vielleicht'};
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
 let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f0-9]{32}$/.test(t))}catch(e){}
-const APPV='3';
+const APPV='3.1';
 let teamsAll=[],teamSet=false,vs=ls.get('rhf-vs'),me=ls.get('rhf-me'),myIds=[],events=[],members=[],answers=[],invites=[],admin=false,showPast=false,team='',loaded=false,view='list',shown={};
 const saveTokens=()=>ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');
 const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
