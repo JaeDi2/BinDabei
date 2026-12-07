@@ -1,6 +1,8 @@
 # BinDabei
 
-**BinDabei** ist eine schlanke Web-App für Zu- und Absagen im Vereinssport. Trainer und Vorstand tragen Trainings, Spiele und Turniere ein, und die Spielerinnen und Spieler sagen mit einem Fingertipp zu, ab oder „vielleicht“. So sieht jeder auf einen Blick, wer zum nächsten Termin kommt.
+**BinDabei** ist eine sehr schlanke Web-App für Zu- und Absagen im Vereinssport. Trainer und Vorstand tragen Trainings, Spiele und Turniere ein, und die Spielerinnen und Spieler sagen mit einem Fingertipp zu, ab oder „vielleicht“. So sieht jeder auf einen Blick, wer zum nächsten Termin kommt.
+
+**Schlank, schnell eingerichtet, ohne Werbung.** BinDabei besteht aus einer Handvoll Dateien, braucht keine Datenbank und kein Konto bei einem Anbieter und ist in etwa zehn Minuten auf dem Webspace des Vereins eingerichtet. Es gibt keine Werbung, keine Abo-Kosten und keine Datensammelei. Die App macht genau eine Sache: Sie klärt, wer kommt.
 
 Entstanden ist die App für die Rollhockey-Abteilung in Falkensee. Sie ist aber für jede Sportart und jeden Verein gedacht, ob Fußball, Handball, Volleyball oder Schwimmen.
 
