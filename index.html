@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rollhockey Zusagen</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0d3b78">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%230d3b78%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%226%22 fill=%22%23ffc928%22/%3E%3C/svg%3E">
+<style>
+/* VOICE: kurz, freundlich, Vereinsheim-Ton; man soll in 3 Sekunden zu- oder absagen.
+   IDEA: der Aushang an der Hallentür – eine Spalte Termine, jeder mit Datumsblock wie eine Anzeigetafel.
+   PICTURE: die Terminliste selbst, oben, mit großen Datumsblöcken und Zähler-Balken.
+   COLOUR and TYPE: tiefes Hallenblau, weißer Boden, Signalgelb als Akzent; Barlow Condensed + Inter.
+   LAYOUT: eine ruhige Spalte bis 760px, Kopfband in Blau, Tabs, Karten; auf dem Handy alles gestapelt. */
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(schrift/barlow-condensed-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:400 500;font-display:swap;src:url(schrift/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(schrift/inter-latin-600-normal.woff2) format("woff2")}
+:root{color-scheme:light dark;--bg:#f4f6fa;--card:#fff;--ink:#0e1726;--mute:#5a6578;--line:#dfe4ee;--blue:#0d3b78;--blue2:#e6eefb;--acc:#ffc928;--yes:#18864b;--no:#c4322b;--may:#b7791f;--warn:#fff4d6}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#131c2e;--ink:#e9eef7;--mute:#9aa6ba;--line:#26324a;--blue2:#18294a;--yes:#2fae6a;--no:#e2554d;--may:#d39a3a;--warn:#3a2e0c}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
+header{background:var(--blue);color:#fff;padding:22px max(5vw,16px) 0}
+.wrap{max-width:760px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,6vw,46px);text-wrap:balance}
+h1 small{display:block;font:500 15px/1.4 Inter,sans-serif;color:#c8d6ee;margin-top:6px}
+.me{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#c8d6ee}
+.me select{background:#fff;color:#0e1726;border:0;border-radius:10px;padding:10px 12px;font:600 16px Inter,sans-serif;min-height:44px;max-width:260px}
+nav{display:flex;gap:4px;margin-top:20px}
+nav button{background:none;border:0;color:#c8d6ee;font:600 16px Inter,sans-serif;padding:12px 16px;border-radius:12px 12px 0 0;cursor:pointer;min-height:44px}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+main{padding:20px max(5vw,16px) 48px}
+.note{background:var(--blue2);border-radius:12px;padding:12px 14px;font-size:14px;margin-bottom:16px}
+.note.warn{background:var(--warn)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font:500 14px Inter,sans-serif;min-height:40px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ev{display:grid;grid-template-columns:84px minmax(0,1fr);gap:16px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.ev.past{opacity:.6}
+.date{background:var(--blue);color:#fff;border-radius:12px;text-align:center;padding:10px 4px;align-self:start}
+.date .d{font-size:36px;font-family:"Barlow Condensed",sans-serif;font-weight:700;line-height:1}
+.date .m,.date .w{font-size:13px;color:#c8d6ee;white-space:nowrap}
+.date .t{margin-top:6px;background:var(--acc);color:#0e1726;border-radius:6px;font-weight:600;font-size:14px;white-space:nowrap}
+.ev h3{font-size:26px}
+.tag{display:inline-block;font:600 12px Inter,sans-serif;padding:3px 8px;border-radius:6px;background:var(--blue2);margin-right:6px;vertical-align:middle}
+.tag.spiel{background:var(--acc);color:#0e1726}
+.meta{color:var(--mute);font-size:14px;margin:4px 0 10px}
+.cnt{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--line);margin:8px 0 6px}
+.cnt i{display:block}
+.sum{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:4px 14px}
+.sum b{color:var(--ink)}
+.ans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.ans button{min-height:46px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer}
+.ans button.yes[aria-pressed=true]{background:var(--yes);border-color:var(--yes);color:#fff}
+.ans button.no[aria-pressed=true]{background:var(--no);border-color:var(--no);color:#fff}
+.ans button.may[aria-pressed=true]{background:var(--may);border-color:var(--may);color:#fff}
+.cm{display:flex;gap:8px;margin-top:8px}
+input,select,textarea{font:16px Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+button.pri{background:var(--blue);color:#fff;border:0;border-radius:10px;padding:10px 18px;font:600 16px Inter,sans-serif;min-height:44px;cursor:pointer}
+button.ghost{background:none;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 12px;font:500 14px Inter,sans-serif;min-height:40px;cursor:pointer}
+button.del{color:var(--no)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+details{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;font-weight:600;font-size:14px;padding:8px 0;min-height:40px}
+.who{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;font-size:14px}
+.who h4{margin:0 0 4px;font-size:13px;color:var(--mute);font-weight:600}
+.who ul{list-style:none;margin:0;padding:0}
+.who li{padding:3px 0}
+.who li em{color:var(--mute);font-style:normal;display:block;font-size:13px}
+.empty{text-align:center;color:var(--mute);padding:40px 16px;background:var(--card);border:1px dashed var(--line);border-radius:16px}
+section.adm{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:18px}
+section.adm h2{font-size:28px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:500}
+.grid .full{grid-column:1/-1}
+.rows{list-style:none;margin:12px 0 0;padding:0}
+.rows li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.rows li span{flex:1}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+@media(max-width:600px){.ev{grid-template-columns:64px minmax(0,1fr);gap:12px;padding:14px}.date .d{font-size:28px}.grid{grid-template-columns:minmax(0,1fr)}.ev h3{font-size:22px}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+.gate{max-width:420px;margin:40px auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+.gate h2{font-size:30px;margin-bottom:8px}.gate form{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.err{color:var(--no);font-size:14px;min-height:1.2em}
+footer{text-align:center;color:var(--mute);font-size:13px;padding:0 16px 32px}
+footer button{background:none;border:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;min-height:40px}
+.tabs2{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 4px}
+.prof{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.prof:first-of-type{border-top:0;margin-top:0;padding-top:0}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.codebox{font:600 20px/1.3 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;background:var(--blue2);border-radius:10px;padding:10px 12px;overflow-wrap:anywhere;margin-top:8px}
+.codes{list-style:none;margin:12px 0 0;padding:0}
+.codes li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.codes code{font:600 18px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;white-space:nowrap}
+.codes small{color:var(--mute);flex:1}
+.small{font-size:14px;color:var(--mute)}
+.me-name{font:600 18px Inter,sans-serif;color:#fff}
+fieldset.tms{border:1px solid var(--line);border-radius:10px;padding:8px 12px 10px;margin:0}
+fieldset.tms legend{font-size:14px;font-weight:500;padding:0 4px}
+fieldset.tms div{display:flex;flex-wrap:wrap;gap:6px 8px}
+fieldset.tms label{display:inline-flex;flex-direction:row;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;min-height:40px;font-size:15px;font-weight:500;cursor:pointer;background:var(--card)}
+fieldset.tms input{width:20px;min-height:0;height:20px;margin:0;accent-color:var(--blue)}
+fieldset.tms label:has(input:checked){border-color:var(--blue);background:var(--blue2)}
+.rows li input{flex:1;min-width:0}
+.ver{text-align:center;color:var(--mute);font-size:12px;margin-top:8px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top">
+    <h1>Rollhockey Falkensee<small>Zu- und Absagen für Training und Spiele</small></h1>
+    <div class="me" id="me-wrap" hidden></div>
+  </div>
+  <nav role="tablist" id="nav" hidden>
+    <button role="tab" data-view="list" aria-selected="true">Termine</button>
+    <button role="tab" data-view="prof" aria-selected="false">Mein Profil</button>
+    <button role="tab" data-view="adm" aria-selected="false" id="tab-adm" hidden>Verwaltung</button>
+  </nav>
+</div></header>
+<main><div class="wrap">
+  <div id="gate" class="gate" hidden>
+    <h2>Willkommen</h2>
+    <div class="tabs2" role="tablist">
+      <button class="chip" data-gate="reg" aria-pressed="true">Neu anmelden</button>
+      <button class="chip" data-gate="token" aria-pressed="false">Schon angemeldet</button>
+      <button class="chip" data-gate="vs" aria-pressed="false">Vorstand</button>
+    </div>
+    <form id="g-reg" data-g="reg">
+      <p class="small">Den Einladungscode bekommst du vom Vorstand. Er gilt nur einmal.</p>
+      <input id="r-code" autocomplete="off" autocapitalize="characters" placeholder="Einladungscode, z. B. ABCD-2345" required>
+      <input id="r-name" autocomplete="name" maxlength="60" placeholder="Dein Name (so sehen ihn die anderen)" required>
+      <fieldset class="tms" id="r-teams" hidden><legend>Meine Mannschaften (optional, mehrere möglich)</legend><div></div></fieldset>
+      <p class="small">Dein Name, deine Mannschaft und deine Zu- und Absagen sind für alle angemeldeten Mitglieder sichtbar. Unter „Mein Profil“ kannst du alles jederzeit ändern oder löschen.</p>
+      <div class="err" id="r-err"></div>
+      <button class="pri" type="submit">Anmelden</button>
+    </form>
+    <form id="g-token" data-g="token" hidden>
+      <p class="small">Du warst schon auf einem anderen Gerät angemeldet? Dort unter „Mein Profil“ den persönlichen Zugangscode anzeigen lassen und hier eingeben.</p>
+      <input id="t-code" autocomplete="off" placeholder="Persönlicher Zugangscode" required>
+      <div class="err" id="t-err"></div>
+      <button class="pri" type="submit">Weiter</button>
+    </form>
+    <form id="g-vs" data-g="vs" hidden>
+      <p class="small">Nur für Vorstand und Trainer: Einladungscodes erzeugen und Termine anlegen.</p>
+      <input id="g-vscode" type="password" autocomplete="current-password" placeholder="Vorstandscode" required>
+      <div class="err" id="gv-err"></div>
+      <button class="pri" type="submit">Weiter</button>
+    </form>
+  </div>
+  <div id="app" hidden>
+  <div id="status" class="note" hidden></div>
+  <div id="v-list" data-v="list">
+    <div class="bar">
+      <div class="seg" id="filt"></div>
+      <button class="chip" id="past" aria-pressed="false">Vergangene zeigen</button>
+    </div>
+    <div id="events"></div>
+  </div>
+  <div id="v-prof" data-v="prof" hidden>
+    <section class="adm"><h2>Mein Profil</h2><div id="profiles"></div></section>
+    <section class="adm">
+      <h2>Weitere Person anmelden</h2>
+      <p class="small">Zum Beispiel ein zweites Kind. Dafür braucht es einen weiteren Einladungscode vom Vorstand.</p>
+      <form id="f-reg2" class="grid">
+        <label>Einladungscode<input id="r2-code" autocomplete="off" autocapitalize="characters" required></label>
+        <label>Name<input id="r2-name" maxlength="60" required></label>
+        <fieldset class="tms full" id="r2-teams" hidden><legend>Mannschaften (optional)</legend><div></div></fieldset>
+        <label class="full"><button class="pri" type="submit">Anmelden</button></label>
+      </form>
+      <div class="err" id="r2-err"></div>
+    </section>
+    <section class="adm" id="vs-unlock">
+      <h2>Vorstandsbereich</h2>
+      <form id="f-vs" class="grid"><label>Vorstandscode<input id="vs" type="password" autocomplete="off" required></label><label style="justify-content:end"><button class="pri" type="submit">Freischalten</button></label></form>
+      <div class="err" id="vs-err"></div>
+    </section>
+    <p style="text-align:center"><button class="ghost" id="logout">Auf diesem Gerät abmelden</button></p>
+    <p class="ver" id="ver"></p>
+  </div>
+  <div id="v-adm" data-v="adm" hidden>
+    <section class="adm">
+      <h2>Einladungscodes</h2>
+      <p class="small">Jeder Code gilt einmal und läuft nach einiger Zeit ab. Gib jedem Mitglied einen eigenen Code, die Mitglieder tragen ihren Namen dann selbst ein.</p>
+      <form id="f-inv" class="grid">
+        <label>Anzahl<select id="i-n"><option>1</option><option>5</option><option>10</option><option>20</option></select></label>
+        <label>Notiz (optional, nur für euch)<input id="i-note" maxlength="40" placeholder="z. B. U15 Elternabend"></label>
+        <label class="full"><button class="pri" type="submit">Codes erzeugen</button></label>
+      </form>
+      <div class="btns"><button class="ghost" id="copy-inv" hidden>Alle offenen Codes kopieren</button></div>
+      <ul class="codes" id="inv"></ul>
+    </section>
+    <section class="adm">
+      <h2>Mannschaften</h2>
+      <p class="small">Spieler wählen ihre Mannschaften bei der Anmeldung oder später unter „Mein Profil“ selbst aus, auch mehrere.</p>
+      <form id="f-team" class="grid"><label>Neue Mannschaft<input id="t-name" maxlength="40" placeholder="z. B. Herren, Damen, U15" required></label><label style="justify-content:end"><button class="pri" type="submit">Anlegen</button></label></form>
+      <ul class="rows" id="adm-teams"></ul>
+    </section>
+    <section class="adm">
+      <h2>Termin anlegen</h2>
+      <form id="f-ev" class="grid">
+        <label>Art<select id="e-type"><option>Training</option><option>Spiel</option><option>Turnier</option><option>Sonstiges</option></select></label>
+        <label>Datum<input id="e-date" type="date" required></label>
+        <label>Uhrzeit<input id="e-time" type="time"></label>
+        <fieldset class="tms full" id="e-teams"><legend>Für welche Mannschaften? (keine Auswahl = alle)</legend><div></div></fieldset>
+        <label class="full">Titel (optional)<input id="e-title" maxlength="80" placeholder="z. B. Heimspiel gegen …"></label>
+        <label class="full">Ort<input id="e-place" maxlength="120" placeholder="Halle, Adresse"></label>
+        <label class="full">Hinweis<input id="e-note" maxlength="200" placeholder="z. B. Treffpunkt 30 Minuten vorher"></label>
+        <label>Wöchentlich wiederholen<select id="e-rep"><option value="0">nein</option><option value="3">4 Termine</option><option value="7">8 Termine</option><option value="11">12 Termine</option><option value="25">26 Termine</option></select></label>
+        <label style="justify-content:end"><button class="pri" type="submit">Termin speichern</button></label>
+      </form>
+      <ul class="rows" id="adm-ev"></ul>
+    </section>
+    <section class="adm">
+      <h2>Angemeldete Mitglieder</h2>
+      <p class="small">Mitglieder melden sich selbst an. Hier könnt ihr nur jemanden entfernen, zum Beispiel nach einem Austritt.</p>
+      <ul class="rows" id="adm-mem"></ul>
+    </section>
+    <p style="text-align:center"><button class="ghost" id="vs-off">Vorstandsbereich schließen</button></p>
+  </div>
+  </div>
+  
+</div></main>
+<div class="toast" id="toast" role="status"></div>
+<script src="app.js?v=3"></script>
+</body>
+</html>

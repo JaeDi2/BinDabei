@@ -1,0 +1,5 @@
+# Diese Dateien liegen nur auf dem Server und dürfen nie überschrieben werden
+config.php
+daten/speicher*
+daten/sicherung*
+daten/*.tmp

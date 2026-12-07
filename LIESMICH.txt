@@ -1,0 +1,60 @@
+Zu- und Absagen-App – Rollhockey Falkensee
+==========================================
+
+EINRICHTUNG (einmalig, ca. 10 Minuten, im Plesk)
+
+1. Plesk öffnen > Websites & Domains > Dateien (Dateimanager).
+2. In den Ordner "httpdocs" wechseln.
+3. Dort zusagen.zip hochladen, auf die ZIP-Datei klicken > "Dateien extrahieren".
+   Es entsteht der Ordner "zusagen" mit index.html, api.php, config.php usw.
+   Die ZIP-Datei danach löschen.
+4. zusagen/config.php öffnen (Bearbeiten) und einen eigenen VORSTANDSCODE
+   eintragen (mind. 8 Zeichen, nur Vorstand und Trainer kennen ihn). Speichern.
+5. Im Browser öffnen: https://EURE-DOMAIN/zusagen/
+   > "Vorstand" > Vorstandscode eingeben.
+
+ABLAUF
+
+- Vorstand: unter "Verwaltung" zuerst die Mannschaften anlegen (z. B. Herren,
+  Damen, U15). Termine können für eine, mehrere oder alle Mannschaften gelten.
+
+- Vorstand: unter "Verwaltung" Einladungscodes erzeugen (z. B. 20 Stück) und
+  jedem Mitglied einen eigenen Code geben. Jeder Code gilt nur einmal und läuft
+  nach 60 Tagen ab. Termine (auch wöchentlich wiederkehrend) dort anlegen.
+- Mitglied: Seite öffnen > "Neu anmelden" > Code, eigenen Namen und optional
+  Mannschaften ankreuzen (mehrere möglich). Danach Zusage / Absage / Vielleicht tippen.
+  Tipp: Der Link https://EURE-DOMAIN/zusagen/?code=ABCD-2345 füllt den Code schon aus.
+- Eltern können mit weiteren Codes unter "Mein Profil" mehrere Kinder anmelden.
+- Neues Handy: unter "Mein Profil" den persönlichen Zugangscode anzeigen und auf
+  dem neuen Gerät bei "Schon angemeldet" eingeben. Wer ihn verliert, bekommt
+  einfach einen neuen Einladungscode; das alte Profil kann der Vorstand entfernen.
+
+DATENSCHUTZ
+
+- Gespeichert werden nur Daten, die Mitglieder selbst eingeben: Name, optional
+  Mannschaft, Zu-/Absagen mit optionalem Kommentar. Sichtbar nur für angemeldete
+  Mitglieder und den Vorstand.
+- Jedes Mitglied kann sein Profil samt aller Antworten selbst löschen.
+- Termine werden 365 Tage nach dem Datum samt Antworten automatisch gelöscht
+  (einstellbar in config.php).
+- Alles liegt in zusagen/daten/speicher.php auf eurem eigenen Webspace. Keine
+  Cookies, kein Tracking, keine Google-Dienste; die Schriften liegen im Ordner "schrift".
+  Auf dem Handy wird nur der persönliche Zugang im Browser gespeichert.
+- Bitte die Datenschutzerklärung eurer Website um einen kurzen Absatz zur App ergänzen.
+
+UPDATES (ohne Datenverlust)
+
+- Eure Daten liegen nur in zusagen/daten/speicher.php, eure Einstellungen nur in
+  zusagen/config.php. Beide Dateien sind in keinem Update-Paket enthalten und
+  werden daher nie überschrieben.
+- Update von Hand: zusagen-update.zip in "httpdocs" hochladen, "Dateien extrahieren"
+  und vorhandene Dateien ersetzen lassen.
+- Ändert sich das Datenformat, wandelt die App die Daten beim ersten Aufruf
+  selbst um und legt vorher automatisch daten/sicherung-vor-update-<datum>.php an.
+- Zurück zur Sicherung: speicher.php löschen und die Sicherung in speicher.php umbenennen.
+
+TECHNIK
+
+PHP 7.4 oder neuer (in Plesk unter "PHP" einstellbar). Der Ordner "daten" muss
+beschreibbar sein (ist er in Plesk normalerweise automatisch).
+Sicherung: zusagen/daten/speicher.php ab und zu herunterladen.

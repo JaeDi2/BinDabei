@@ -1,0 +1,185 @@
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const WD=['So','Mo','Di','Mi','Do','Fr','Sa'],MO=['Jan','Feb','März','Apr','Mai','Juni','Juli','Aug','Sep','Okt','Nov','Dez'];
+const ST={ja:'Zusage',nein:'Absage',vielleicht:'Vielleicht'};
+const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
+let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f0-9]{32}$/.test(t))}catch(e){}
+const APPV='3';
+let teamsAll=[],teamSet=false,vs=ls.get('rhf-vs'),me=ls.get('rhf-me'),myIds=[],events=[],members=[],answers=[],invites=[],admin=false,showPast=false,team='',loaded=false,view='list',shown={};
+const saveTokens=()=>ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');
+const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const today=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const fmtCode=c=>String(c).slice(0,4)+'-'+String(c).slice(4);
+let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)};
+const status=(m,warn)=>{const s=$('#status');s.hidden=!m;s.textContent=m||'';s.className='note'+(warn?' warn':'')};
+const tName=id=>(teamsAll.find(t=>t.id===id)||{}).name||'';
+const tNames=ids=>(ids||[]).map(tName).filter(Boolean);
+const tBoxes=(sel,checked)=>{const f=$(sel);if(!f)return;const keep=checked??[...f.querySelectorAll('input:checked')].map(i=>i.value);f.hidden=!teamsAll.length&&sel!=='#e-teams';
+  f.querySelector('div').innerHTML=teamsAll.length?teamsAll.map(t=>`<label><input type="checkbox" value="${esc(t.id)}"${keep.includes(t.id)?' checked':''}>${esc(t.name)}</label>`).join(''):'<span class="small">Noch keine Mannschaften angelegt.</span>'};
+const tPicked=el=>[...el.querySelectorAll('fieldset.tms input:checked')].map(i=>i.value);
+async function loadPublicTeams(){try{const r=await fetch('api.php?action=teams',{cache:'no-store'});const j=await r.json();teamsAll=j.teams||[];tBoxes('#r-teams')}catch(e){}}
+async function copy(text){try{await navigator.clipboard.writeText(text);toast('Kopiert')}catch(e){toast('Kopieren nicht möglich, bitte von Hand markieren.')}}
+
+async function api(body,extra){
+  const opt={headers:{'X-Zugang':(extra?.tokens||tokens).join(','),'X-Vorstandscode':extra?.vs??vs},cache:'no-store'};
+  if(body){opt.method='POST';opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(body)}
+  let r,j={};
+  try{r=await fetch('api.php',opt);j=await r.json().catch(()=>({}))}catch(e){throw{offline:true,msg:'Keine Verbindung. Bitte später erneut versuchen.'}}
+  if(!r.ok)throw{status:r.status,msg:j.fehler||'Fehler '+r.status};
+  return j;
+}
+function showGate(){loaded=false;$('#gate').hidden=false;$('#app').hidden=$('#nav').hidden=$('#me-wrap').hidden=true}
+function setGate(g){$$('[data-gate]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.gate===g));$$('[data-g]').forEach(f=>f.hidden=f.dataset.g!==g)}
+function setView(v){view=v;$$('[data-view]').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v));$$('[data-v]').forEach(d=>d.hidden=d.dataset.v!==v);window.scrollTo(0,0)}
+async function refresh(){
+  if(!tokens.length&&!vs){showGate();loadPublicTeams();return}
+  try{
+    const j=await api();
+    if(j.version&&j.version!==APPV){let done='';try{done=sessionStorage.getItem('rhf-rl')||''}catch(e){}if(done!==j.version){try{sessionStorage.setItem('rhf-rl',j.version)}catch(e){}location.reload();return}}
+    teamsAll=j.teams||[];events=j.events||[];members=j.members||[];answers=j.answers||[];invites=j.invites||[];admin=!!j.admin;myIds=j.me||[];
+    tokMap={};(j.meMap||[]).forEach((id,i)=>{if(id)tokMap[id]=tokens[i]});
+    if(j.meMap&&j.meMap.some(x=>!x)){tokens=tokens.filter((t,i)=>j.meMap[i]);saveTokens()}
+    if(!loaded){loaded=true;$('#gate').hidden=true;$('#app').hidden=$('#nav').hidden=false}
+    status('');render();
+  }catch(e){
+    if(e.status===401){tokens=[];saveTokens();if(vs){vs='';ls.set('rhf-vs','')}showGate();loadPublicTeams();setGate('reg');$('#r-err').textContent=loaded?'Dein Zugang gilt nicht mehr. Bitte neu anmelden.':''}
+    else if(!loaded){showGate();loadPublicTeams();$('#r-err').textContent=e.msg}
+    else status(e.msg+' Die Anzeige ist evtl. nicht aktuell.',true);
+  }
+}
+function render(){
+  const byId=Object.fromEntries(members.map(m=>[m.id,m]));
+  if(!myIds.includes(me))me=myIds[0]||'';ls.set('rhf-me',me);
+  const mine=myIds.map(id=>byId[id]).filter(Boolean);
+  const mw=$('#me-wrap');mw.hidden=!mine.length;
+  mw.innerHTML=mine.length>1?`<label class="me">Ich antworte für<select id="me">${mine.map(m=>`<option value="${esc(m.id)}"${m.id===me?' selected':''}>${esc(m.name)}</option>`).join('')}</select></label>`
+    :mine.length?`Angemeldet als<span class="me-name">${esc(mine[0].name)}</span>`:'';
+  $('#tab-adm').hidden=!admin;if(!admin&&view==='adm')setView('list');
+  $('#vs-unlock').hidden=admin;
+  const myTeams=[...new Set(mine.flatMap(m=>m.teams||[]))];
+  if(!teamSet)team=myTeams.length?'mine':'';
+  if(team&&team!=='mine'&&!teamsAll.some(t=>t.id===team))team='';
+  if(team==='mine'&&!myTeams.length)team='';
+  $('#filt').innerHTML=teamsAll.length?[...(myTeams.length?[{id:'mine',name:'Meine Mannschaften'}]:[]),{id:'',name:'Alle'},...teamsAll].map(t=>`<button class="chip" data-team="${esc(t.id)}" aria-pressed="${t.id===team}">${esc(t.name)}</button>`).join(''):'';
+  tBoxes('#r2-teams');$('#ver').textContent='Version '+APPV;
+  const t0=today();
+  let list=events.filter(e=>!team||!(e.teams||[]).length||(team==='mine'?e.teams.some(t=>myTeams.includes(t)):e.teams.includes(team))).filter(e=>showPast||pd(e.date)>=t0).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+  if(showPast)list.reverse();
+  $('#events').innerHTML=list.length?list.map(card).join(''):`<div class="empty"><h3>Keine anstehenden Termine</h3><p>${admin?'Unter „Verwaltung“ lassen sich Trainings und Spiele anlegen.':'Der Vorstand trägt Trainings und Spiele hier ein.'}</p></div>`;
+  $('#profiles').innerHTML=mine.length?mine.map(m=>{const ti=myIds.indexOf(m.id);return`<div class="prof" data-mid="${esc(m.id)}">
+    <form class="grid" data-upd><label class="full">Name<input data-n value="${esc(m.name)}" maxlength="60" required></label>${teamsAll.length?`<fieldset class="tms full"><legend>Mannschaften</legend><div>${teamsAll.map(t=>`<label><input type="checkbox" value="${esc(t.id)}"${(m.teams||[]).includes(t.id)?' checked':''}>${esc(t.name)}</label>`).join('')}</div></fieldset>`:''}
+    <label class="full"><button class="pri" type="submit">Änderungen speichern</button></label></form>
+    <div class="btns"><button class="ghost" data-tok="${ti}">${shown[m.id]?'Zugangscode ausblenden':'Zugangscode für weiteres Gerät'}</button><button class="ghost del" data-delme>Profil und alle Antworten löschen</button></div>
+    ${shown[m.id]?`<p class="small" style="margin-top:10px">Mit diesem Code meldest du dich auf einem anderen Gerät an („Schon angemeldet“). Behandle ihn wie ein Passwort.</p><div class="codebox">${esc(tokenFor(m.id))}</div><div class="btns"><button class="ghost" data-copytok="${esc(m.id)}">Kopieren</button></div>`:''}
+  </div>`}).join(''):'<p class="small">Du bist nur mit dem Vorstandscode angemeldet und hast kein eigenes Profil. Mit einem Einladungscode kannst du dich unten selbst anmelden.</p>';
+  if(!admin)return;
+  tBoxes('#e-teams');
+  const cnt=id=>members.filter(m=>(m.teams||[]).includes(id)).length;
+  $('#adm-teams').innerHTML=teamsAll.length?teamsAll.map(t=>`<li data-tid="${esc(t.id)}"><input value="${esc(t.name)}" maxlength="40" aria-label="Name der Mannschaft"><small class="small">${cnt(t.id)} Spieler</small><button class="ghost" data-rent>Umbenennen</button><button class="ghost del" data-delteam>Löschen</button></li>`).join(''):'<li><span>Noch keine Mannschaften.</span></li>';
+  $('#inv').innerHTML=invites.length?invites.map(i=>`<li><code>${esc(fmtCode(i.code))}</code><small>${i.note?esc(i.note)+' · ':''}gültig bis ${new Date(i.expires*1000).toLocaleDateString('de-DE')}</small><button class="ghost" data-copyinv="${esc(i.code)}">Kopieren</button><button class="ghost del" data-delinv="${esc(i.code)}">Löschen</button></li>`).join(''):'<li><small>Keine offenen Codes.</small></li>';
+  $('#copy-inv').hidden=!invites.length;
+  $('#adm-ev').innerHTML=[...events].sort((a,b)=>a.date.localeCompare(b.date)).filter(e=>pd(e.date)>=t0||showPast).map(e=>{const d=pd(e.date);return`<li><span>${WD[d.getDay()]} ${d.getDate()}. ${MO[d.getMonth()]} ${e.time?esc(e.time)+' ':''}· ${esc(e.title||e.type)}${tNames(e.teams).length?' · '+esc(tNames(e.teams).join(', ')):''}</span><button class="ghost del" data-delev="${esc(e.id)}">Löschen</button></li>`}).join('')||'<li><span>Keine kommenden Termine.</span></li>';
+  $('#adm-mem').innerHTML=[...members].sort((a,b)=>String(a.name).localeCompare(String(b.name),'de')).map(m=>`<li><span>${esc(m.name)}${tNames(m.teams).length?' · '+esc(tNames(m.teams).join(', ')):''}</span><button class="ghost del" data-delmem="${esc(m.id)}">Entfernen</button></li>`).join('')||'<li><span>Noch hat sich niemand angemeldet.</span></li>';
+}
+let tokMap={};
+const tokenFor=id=>tokMap[id]||'';
+function card(e){
+  const d=pd(e.date),past=d<today();
+  const et=e.teams||[];const rel=members.filter(m=>!et.length||(m.teams||[]).some(t=>et.includes(t)));
+  const by={ja:[],nein:[],vielleicht:[],offen:[]},amap={};
+  answers.filter(a=>a.eventId===e.id).forEach(a=>amap[a.memberId]=a);
+  rel.forEach(m=>{const a=amap[m.id];by[a&&by[a.status]?a.status:'offen'].push({m,a})});
+  const n=rel.length||1,mine=amap[me],relMe=!me||rel.some(m=>m.id===me);
+  const w=k=>(by[k].length/n*100).toFixed(1)+'%';
+  const li=arr=>arr.length?arr.map(({m,a})=>`<li>${esc(m.name)}${a&&a.comment?`<em>${esc(a.comment)}</em>`:''}</li>`).join(''):'<li style="color:var(--mute)">–</li>';
+  return`<article class="ev${past?' past':''}" data-ev="${esc(e.id)}">
+  <div class="date"><div class="w">${WD[d.getDay()]}</div><div class="d">${d.getDate()}</div><div class="m">${MO[d.getMonth()]}</div>${e.time?`<div class="t">${esc(e.time)}</div>`:''}</div>
+  <div>
+    <h3><span class="tag${e.type==='Spiel'||e.type==='Turnier'?' spiel':''}">${esc(e.type)}</span>${esc(e.title||e.type)}</h3>
+    <div class="meta">${[tNames(et).join(', '),e.place].filter(Boolean).map(esc).join(' · ')}</div>
+    ${e.note?`<div style="font-size:14px;margin-bottom:6px">${esc(e.note)}</div>`:''}
+    <div class="cnt" aria-hidden="true"><i style="width:${w('ja')};background:var(--yes)"></i><i style="width:${w('vielleicht')};background:var(--may)"></i><i style="width:${w('nein')};background:var(--no)"></i></div>
+    <div class="sum"><span><b>${by.ja.length}</b> Zusagen</span><span><b>${by.vielleicht.length}</b> vielleicht</span><span><b>${by.nein.length}</b> Absagen</span><span><b>${by.offen.length}</b> offen</span></div>
+    ${past||!me?'':!relMe?`<p class="meta" style="margin-top:10px">Dieser Termin ist nicht für deine Mannschaften.</p>`:`<div class="ans">${['ja','nein','vielleicht'].map(k=>`<button class="${k==='ja'?'yes':k==='nein'?'no':'may'}" data-ans="${k}" aria-pressed="${mine?.status===k}">${ST[k]}</button>`).join('')}</div>
+    <div class="cm"><input data-cm placeholder="Kommentar (optional), z. B. komme später" value="${esc(mine?.comment||'')}" maxlength="140"><button class="ghost" data-savecm>Senden</button></div>`}
+    <details><summary>Wer kommt?</summary><div class="who">
+      <div><h4>Zusagen</h4><ul>${li(by.ja)}</ul></div><div><h4>Vielleicht</h4><ul>${li(by.vielleicht)}</ul></div>
+      <div><h4>Absagen</h4><ul>${li(by.nein)}</ul></div><div><h4>Noch keine Antwort</h4><ul>${li(by.offen)}</ul></div>
+    </div></details>
+  </div></article>`;
+}
+let busy=false;
+async function act(body,ok){
+  if(busy)return null;busy=true;
+  try{const j=await api(body);if(ok)toast(ok);await refresh();return j}
+  catch(e){if(e.status===403&&!body.action.match(/^(answer|updateMe|deleteMe|register)$/)){admin=false;vs='';ls.set('rhf-vs','');render()}toast(e.msg);return null}
+  finally{busy=false}
+}
+function answer(evId,patch){
+  if(!me)return;
+  const cur=answers.find(a=>a.eventId===evId&&a.memberId===me)||{};
+  if(patch.status!==undefined&&patch.status===cur.status)return;
+  if(patch.comment!==undefined&&patch.comment===(cur.comment||''))return;
+  act({action:'answer',eventId:evId,memberId:me,...patch},patch.status?ST[patch.status]+' gespeichert':'Kommentar gespeichert');
+}
+function confirmBtn(b,fn,label){
+  if(b.dataset.armed){fn();return}
+  const old=b.textContent;b.dataset.armed='1';b.textContent=label||'Wirklich?';
+  setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent=old}},4000);
+}
+async function register(code,name,teamIds,errEl){
+  errEl.textContent='';
+  try{const j=await api({action:'register',invite:code,name,teams:teamIds},{tokens:[],vs:''});
+    tokens.push(j.token);saveTokens();tokMap[j.id]=j.token;me=j.id;ls.set('rhf-me',me);toast('Willkommen, '+name+'!');await refresh();return true}
+  catch(e){errEl.textContent=e.msg;return false}
+}
+document.addEventListener('click',async ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  const art=b.closest('[data-ev]'),prof=b.closest('[data-mid]');
+  if(b.dataset.gate){setGate(b.dataset.gate)}
+  else if(b.dataset.view){setView(b.dataset.view)}
+  else if(b.dataset.ans&&art)answer(art.dataset.ev,{status:b.dataset.ans});
+  else if(b.hasAttribute('data-savecm')&&art)answer(art.dataset.ev,{comment:art.querySelector('[data-cm]').value.trim()});
+  else if(b.dataset.team!==undefined){team=b.dataset.team;teamSet=true;render()}
+  else if(b.id==='past'){showPast=!showPast;b.setAttribute('aria-pressed',showPast);b.textContent=showPast?'Nur kommende':'Vergangene zeigen';render()}
+  else if(b.dataset.tok!==undefined&&prof){const id=prof.dataset.mid;shown[id]=!shown[id];render()}
+  else if(b.dataset.copytok)copy(tokenFor(b.dataset.copytok));
+  else if(b.hasAttribute('data-delme')&&prof)confirmBtn(b,async()=>{const id=prof.dataset.mid;const r=await act({action:'deleteMe',memberId:id},'Profil gelöscht');if(r){tokens=tokens.filter(t=>t!==tokMap[id]);saveTokens();delete tokMap[id];refresh()}},'Wirklich alles löschen?');
+  else if(b.dataset.delev)confirmBtn(b,()=>act({action:'deleteEvent',id:b.dataset.delev},'Termin gelöscht'));
+  else if(b.dataset.delmem)confirmBtn(b,()=>act({action:'deleteMember',id:b.dataset.delmem},'Mitglied entfernt'));
+  else if(b.hasAttribute('data-rent')){const li=b.closest('[data-tid]');act({action:'renameTeam',id:li.dataset.tid,name:li.querySelector('input').value.trim()},'Mannschaft umbenannt')}
+  else if(b.hasAttribute('data-delteam')){const li=b.closest('[data-tid]');confirmBtn(b,()=>act({action:'deleteTeam',id:li.dataset.tid},'Mannschaft gelöscht'),'Wirklich löschen?')}
+  else if(b.dataset.delinv)act({action:'deleteInvite',code:b.dataset.delinv},'Code gelöscht');
+  else if(b.dataset.copyinv)copy(fmtCode(b.dataset.copyinv));
+  else if(b.id==='copy-inv')copy(invites.map(i=>fmtCode(i.code)).join('\n'));
+  else if(b.id==='vs-off'){vs='';ls.set('rhf-vs','');admin=false;setView('list');refresh()}
+  else if(b.id==='logout')confirmBtn(b,()=>{tokens=[];saveTokens();vs='';me='';ls.set('rhf-vs','');ls.set('rhf-me','');tokMap={};setView('list');showGate();setGate('reg')},'Abmelden? Ohne Zugangscode kommst du nicht zurück.');
+});
+document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.matches('[data-cm]')){ev.preventDefault();ev.target.parentElement.querySelector('[data-savecm]').click()}});
+document.addEventListener('change',ev=>{if(ev.target.id==='me'){me=ev.target.value;ls.set('rhf-me',me);render()}});
+document.addEventListener('submit',async ev=>{
+  const f=ev.target;ev.preventDefault();
+  if(f.id==='g-reg')register($('#r-code').value,$('#r-name').value.trim(),tPicked(f),$('#r-err'));
+  else if(f.id==='f-reg2'){if(await register($('#r2-code').value,$('#r2-name').value.trim(),tPicked(f),$('#r2-err'))){f.reset();tBoxes('#r2-teams',[])}}
+  else if(f.id==='g-token'){const t=$('#t-code').value.trim().toLowerCase();$('#t-err').textContent='';
+    try{const j=await api(null,{tokens:[t],vs:''});if(!(j.me||[]).length)throw{msg:'Code unbekannt.'};if(!tokens.includes(t))tokens.push(t);saveTokens();refresh()}catch(e){$('#t-err').textContent=e.status===401?'Diesen Zugangscode gibt es nicht.':e.msg}}
+  else if(f.id==='g-vs'||f.id==='f-vs'){const v=(f.id==='g-vs'?$('#g-vscode'):$('#vs')).value,err=f.id==='g-vs'?$('#gv-err'):$('#vs-err');err.textContent='';
+    try{await api({action:'checkAdmin'},{vs:v});vs=v;ls.set('rhf-vs',vs);f.reset();await refresh();setView('adm');toast('Vorstandsbereich freigeschaltet')}catch(e){err.textContent=e.msg}}
+  else if(f.hasAttribute('data-upd')){const id=f.closest('[data-mid]').dataset.mid;act({action:'updateMe',memberId:id,name:f.querySelector('[data-n]').value.trim(),teams:tPicked(f)},'Profil gespeichert')}
+  else if(f.id==='f-team'){const r=await act({action:'addTeam',name:$('#t-name').value.trim()},'Mannschaft angelegt');if(r)$('#t-name').value=''}
+  else if(f.id==='f-inv'){const j=await act({action:'createInvites',count:+$('#i-n').value,note:$('#i-note').value.trim()});if(j)toast(j.codes.length+(j.codes.length>1?' Codes erzeugt':' Code erzeugt'))}
+  else if(f.id==='f-ev'){
+    const base={type:$('#e-type').value,teams:tPicked(f),time:$('#e-time').value,title:$('#e-title').value.trim(),place:$('#e-place').value.trim(),note:$('#e-note').value.trim()};
+    const d0=pd($('#e-date').value),rep=+$('#e-rep').value,list=[];
+    for(let i=0;i<=rep;i++){const d=new Date(d0);d.setDate(d.getDate()+7*i);list.push({...base,date:ymd(d)})}
+    act({action:'addEvents',events:list},rep?(rep+1)+' Termine gespeichert':'Termin gespeichert');$('#e-title').value='';$('#e-note').value='';
+  }
+});
+$('#e-date').value=ymd(today());
+const inv=new URLSearchParams(location.search).get('code');if(inv)$('#r-code').value=inv;
+refresh();
+setInterval(()=>{if(loaded&&!document.hidden&&!busy&&!document.activeElement?.matches('input,select'))refresh()},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&loaded)refresh()});
+}
