@@ -6,6 +6,10 @@ header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
 if (!is_file(__DIR__ . '/config.php')) { http_response_code(503); echo json_encode(['fehler' => 'config.php fehlt. Bitte config.example.php kopieren, in config.php umbenennen und den Vorstandscode eintragen.'], JSON_UNESCAPED_UNICODE); exit; }
 require __DIR__ . '/config.php';
+// Standardwerte, falls eine ältere config.php diese Einstellungen noch nicht enthält
+$VORSTANDSCODE = $VORSTANDSCODE ?? '';
+$AUFBEWAHRUNG_TAGE = $AUFBEWAHRUNG_TAGE ?? 365;
+$EINLADUNG_GUELTIG_TAGE = $EINLADUNG_GUELTIG_TAGE ?? 60;
 
 const STORE = __DIR__ . '/daten/speicher.php';
 const LOCK  = __DIR__ . '/daten/speicher.lock';
