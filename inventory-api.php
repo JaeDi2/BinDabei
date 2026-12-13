@@ -1,0 +1,110 @@
+<?php
+/** BinDabei inventory API, first implementation slice of issue #1.
+ * Uses the existing data file and lock. No changes to existing API required.
+ * Initially restricted to the board code until material-manager roles exist.
+ */
+declare(strict_types=1);
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+
+function reply(array $data, int $code = 200): void {
+    http_response_code($code);
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+function errorReply(string $message, int $code = 400): void { reply(['fehler' => $message], $code); }
+function cleanText($value, int $limit): string {
+    return mb_substr(trim(is_string($value) ? $value : ''), 0, $limit);
+}
+function idOk($value): bool { return is_string($value) && preg_match('/^[a-f0-9]{16}$/D', $value) === 1; }
+
+$config = __DIR__ . '/config.php';
+if (!is_file($config)) errorReply('Konfiguration fehlt.', 503);
+require $config;
+$secret = (string)($VORSTANDSCODE ?? '');
+if (strlen($secret) < 8 || $secret === 'bitte-aendern') errorReply('Vorstandscode nicht konfiguriert.', 503);
+$provided = (string)($_SERVER['HTTP_X_VORSTANDSCODE'] ?? '');
+if ($provided === '' || !hash_equals($secret, $provided)) errorReply('Nicht berechtigt.', 403);
+
+const INVENTORY_STORE = __DIR__ . '/daten/speicher.php';
+const INVENTORY_LOCK = __DIR__ . '/daten/speicher.lock';
+const INVENTORY_GUARD = "<?php exit; ?>\n";
+
+function readStore(): array {
+    if (!is_file(INVENTORY_STORE)) errorReply('Datenspeicher noch nicht eingerichtet.', 503);
+    $raw = file_get_contents(INVENTORY_STORE);
+    if ($raw === false || !str_starts_with($raw, INVENTORY_GUARD)) errorReply('Datenspeicher beschädigt.', 500);
+    $state = json_decode(substr($raw, strlen(INVENTORY_GUARD)), true);
+    if (!is_array($state)) errorReply('Datenspeicher beschädigt.', 500);
+    $state['inventory'] ??= [];
+    if (!is_array($state['inventory'])) errorReply('Inventardaten beschädigt.', 500);
+    return $state;
+}
+function writeStore(array $state): void {
+    $encoded = json_encode($state, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    $tmp = INVENTORY_STORE . '.' . bin2hex(random_bytes(8)) . '.tmp';
+    if (file_put_contents($tmp, INVENTORY_GUARD . $encoded) === false || !rename($tmp, INVENTORY_STORE)) {
+        @unlink($tmp);
+        errorReply('Speichern fehlgeschlagen.', 500);
+    }
+}
+function normalizeItem(array $input, array $state, ?array $existing = null): array {
+    $number = cleanText($input['inventoryNumber'] ?? ($existing['inventoryNumber'] ?? ''), 40);
+    $name = cleanText($input['name'] ?? ($existing['name'] ?? ''), 100);
+    if ($number === '' || $name === '') errorReply('Inventarnummer und Bezeichnung sind erforderlich.');
+    foreach ($state['inventory'] as $other) {
+        if (($other['id'] ?? null) !== ($existing['id'] ?? null) && mb_strtolower($other['inventoryNumber'] ?? '') === mb_strtolower($number)) {
+            errorReply('Inventarnummer bereits vergeben.', 409);
+        }
+    }
+    $assigned = $input['assignedMemberId'] ?? ($existing['assignedMemberId'] ?? null);
+    if ($assigned === '') $assigned = null;
+    if ($assigned !== null && (!idOk($assigned) || !isset($state['members'][$assigned]))) errorReply('Unbekanntes Mitglied.');
+    $condition = $input['condition'] ?? ($existing['condition'] ?? 'gut');
+    if (!in_array($condition, ['neu', 'gut', 'gebraucht', 'defekt'], true)) errorReply('Ungültiger Zustand.');
+    return [
+        'id' => $existing['id'] ?? bin2hex(random_bytes(8)),
+        'inventoryNumber' => $number,
+        'category' => cleanText($input['category'] ?? ($existing['category'] ?? 'Rollschuhe'), 50),
+        'name' => $name,
+        'size' => cleanText($input['size'] ?? ($existing['size'] ?? ''), 20),
+        'condition' => $condition,
+        'assignedMemberId' => $assigned,
+        'location' => $existing['location'] ?? 'Turnhalle',
+        'notes' => cleanText($input['notes'] ?? ($existing['notes'] ?? ''), 300),
+        'retired' => $existing['retired'] ?? false,
+    ];
+}
+
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+if ($method === 'GET') {
+    $state = readStore();
+    reply(['inventory' => array_values($state['inventory'])]);
+}
+if ($method !== 'POST') errorReply('Methode nicht erlaubt.', 405);
+$input = json_decode((string)file_get_contents('php://input'), true);
+if (!is_array($input)) errorReply('Ungültige JSON-Anfrage.');
+$action = $input['action'] ?? '';
+if (!in_array($action, ['create', 'update', 'retire'], true)) errorReply('Unbekannte Aktion.');
+$lock = fopen(INVENTORY_LOCK, 'c');
+if (!$lock || !flock($lock, LOCK_EX)) errorReply('Datenspeicher belegt.', 503);
+$state = readStore();
+if ($action === 'create') {
+    $item = normalizeItem($input, $state);
+    $state['inventory'][$item['id']] = $item;
+} else {
+    $id = $input['id'] ?? null;
+    if (!idOk($id) || !isset($state['inventory'][$id])) errorReply('Gegenstand nicht gefunden.', 404);
+    if ($action === 'retire') {
+        $state['inventory'][$id]['retired'] = true;
+    } else {
+        $state['inventory'][$id] = normalizeItem($input, $state, $state['inventory'][$id]);
+    }
+    $item = $state['inventory'][$id];
+}
+try { writeStore($state); }
+catch (JsonException $e) { errorReply('Inventardaten konnten nicht kodiert werden.', 500); }
+flock($lock, LOCK_UN);
+fclose($lock);
+reply(['ok' => true, 'item' => $item]);
