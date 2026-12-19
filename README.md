@@ -11,7 +11,8 @@ Entstanden ist die App für die Rollhockey-Abteilung in Falkensee. Sie ist aber 
 - **Termine** für Training, Spiel, Turnier und Sonstiges, mit Datum, Uhrzeit, Ort und Hinweis. Trainings lassen sich wöchentlich wiederholen.
 - **Zusage, Absage oder Vielleicht** mit optionalem Kommentar („komme später“). Jeder Termin zeigt, wer zugesagt hat, wer abgesagt hat und wer noch nicht geantwortet hat.
 - **Mannschaften:** Der Vorstand legt Mannschaften an. Spieler können mehreren Mannschaften angehören, und Termine gelten für eine, mehrere oder alle Mannschaften.
-- **Für Eltern:** Auf einem Handy lassen sich mehrere Kinder anmelden.
+- **Rollen:** Vorstand (alles), Trainer (Termine und Einladungen) und Materialverantwortliche. Der Vorstand vergibt die Rollen in der App.
+- **Für Eltern:** Eltern melden ihre Kinder an oder verknüpfen ein vorhandenes Kinderprofil und sagen dann für ihre Kinder zu oder ab. Eltern, Fahrer und Betreuer können ein Profil haben, ohne selbst mitzuspielen.
 - **Fürs Handy gemacht:** Die App läuft im Browser, ohne Installation und ohne App-Store.
 
 ## Datenschutz von Anfang an
