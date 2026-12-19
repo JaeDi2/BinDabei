@@ -15,8 +15,8 @@ const STORE = __DIR__ . '/daten/speicher.php';
 const LOCK  = __DIR__ . '/daten/speicher.lock';
 const GUARD = "<?php exit; ?>\n";
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const APP_VERSION = '3.1';   // Programmversion (für automatisches Neuladen der Seite)
-const SCHEMA = 3;          // Datenformat-Version; ältere Daten werden beim Update automatisch umgewandelt
+const APP_VERSION = '4';   // Programmversion (für automatisches Neuladen der Seite)
+const SCHEMA = 4;          // Datenformat-Version; ältere Daten werden beim Update automatisch umgewandelt
 
 function out($data, int $status = 200): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
 function fail(string $msg, int $status = 400): void { out(['fehler' => $msg], $status); }
@@ -56,6 +56,13 @@ function migrate(array $s): array {
     foreach ($s['events'] as $id => $e) { if (!isset($e['teams'])) $s['events'][$id]['teams'] = $map($e['team'] ?? ''); unset($s['events'][$id]['team']); }
     $s['schema'] = 3;
   }
+  if (($s['schema'] ?? 1) < 4) {
+    // v3 -> v4: Rollen, "spielt selbst mit" und Eltern-Kind-Verknüpfung je Mitglied.
+    foreach ($s['members'] as $id => $m) {
+      $s['members'][$id] += ['roles' => [], 'player' => true, 'guardians' => []];
+    }
+    $s['schema'] = 4;
+  }
   return $s;
 }
 function ensureMigrated(): void {
@@ -92,7 +99,8 @@ function prune(array &$s, int $keepDays): void {
   }
 }
 function publicMembers(array $s): array {
-  return array_values(array_map(fn($m) => ['id' => $m['id'], 'name' => $m['name'], 'teams' => $m['teams'] ?? []], $s['members']));
+  return array_values(array_map(fn($m) => ['id' => $m['id'], 'name' => $m['name'], 'teams' => $m['teams'] ?? [],
+    'roles' => $m['roles'] ?? [], 'player' => $m['player'] ?? true, 'guardians' => $m['guardians'] ?? []], $s['members']));
 }
 
 if (strlen((string)$VORSTANDSCODE) < 8 || $VORSTANDSCODE === 'bitte-aendern') fail('Bitte zuerst in config.php einen eigenen Vorstandscode eintragen (mind. 8 Zeichen).', 503);
@@ -115,12 +123,42 @@ function mineMap(array $s, array $tokens): array {
 }
 function mine(array $s, array $tokens): array { return array_values(array_filter(mineMap($s, $tokens))); }
 
+// ---- Rollen und Rechte ----
+// Rollen vergibt der Vorstand. Der Vorstandscode aus config.php hat immer alle Rechte (Notfallzugang).
+const ROLES = ['vorstand', 'trainer', 'material'];
+const PERMS = [
+  'verwaltung' => ['vorstand'],             // Mitglieder, Rollen, Mannschaften
+  'termine'    => ['vorstand', 'trainer'],  // Termine anlegen und löschen
+  'einladen'   => ['vorstand', 'trainer'],  // Einladungscodes erzeugen
+  'material'   => ['vorstand', 'material'], // Vereinsmaterial (folgt)
+];
+function perms(array $s, array $me, bool $isAdmin): array {
+  if ($isAdmin) return array_keys(PERMS);
+  $roles = [];
+  foreach ($me as $id) foreach ($s['members'][$id]['roles'] ?? [] as $r) $roles[$r] = true;
+  return array_values(array_filter(array_keys(PERMS), fn($p) => (bool)array_intersect(PERMS[$p], array_keys($roles))));
+}
+// Für wen darf man handeln? Für die eigenen Profile und für verknüpfte Kinder.
+function actable(array $s, array $me): array {
+  $ids = $me;
+  foreach ($s['members'] as $m) if (array_intersect($m['guardians'] ?? [], $me)) $ids[] = $m['id'];
+  return array_values(array_unique($ids));
+}
+function removeMember(array &$s, string $id): void {
+  unset($s['members'][$id]);
+  foreach ($s['answers'] as $k => $a) if ($a['memberId'] === $id) unset($s['answers'][$k]);
+  foreach ($s['members'] as $k => $m) $s['members'][$k]['guardians'] = array_values(array_diff($m['guardians'] ?? [], [$id]));
+}
+
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($method === 'GET') {
   $s = load(); $me = mine($s, $tokens);
   if (!$me && !$isAdmin) { if ($tokens) slow(); fail('Nicht angemeldet.', 401); }
-  $res = ['version' => APP_VERSION, 'teams' => sortedTeams($s), 'events' => array_values($s['events']), 'members' => publicMembers($s), 'answers' => array_values($s['answers']), 'me' => $me, 'meMap' => mineMap($s, $tokens), 'admin' => $isAdmin];
-  if ($isAdmin) { $inv = array_values($s['invites']); usort($inv, fn($a, $b) => $b['created'] <=> $a['created']); $res['invites'] = $inv; }
+  $perms = perms($s, $me, $isAdmin);
+  $res = ['version' => APP_VERSION, 'teams' => sortedTeams($s), 'events' => array_values($s['events']), 'members' => publicMembers($s),
+    'answers' => array_values($s['answers']), 'me' => $me, 'meMap' => mineMap($s, $tokens), 'actAs' => actable($s, $me),
+    'perms' => $perms, 'admin' => $isAdmin, 'roles' => ROLES];
+  if (in_array('einladen', $perms, true)) { $inv = array_values($s['invites']); usort($inv, fn($a, $b) => $b['created'] <=> $a['created']); $res['invites'] = $inv; }
   out($res);
 }
 if ($method !== 'POST') fail('Nicht erlaubt.', 405);
@@ -129,14 +167,18 @@ $in = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($in)) fail('Ungültige Anfrage.');
 $action = (string)($in['action'] ?? '');
 if ($action === 'checkAdmin') { if (!$isAdmin) fail('Falscher Vorstandscode.', 403); out(['admin' => true]); }
+if ($action === 'register' && $tokens === [] && isset($in['asChildOf'])) fail('Nicht erlaubt.', 403);
 
 $lock = fopen(LOCK, 'c');
 if (!$lock || !flock($lock, LOCK_EX)) fail('Speicher ist gerade belegt. Bitte erneut versuchen.', 503);
 $s = load();
 prune($s, (int)$AUFBEWAHRUNG_TAGE);
 $me = mine($s, $tokens);
-$adminOnly = ['addEvents', 'deleteEvent', 'deleteMember', 'createInvites', 'deleteInvite', 'addTeam', 'renameTeam', 'deleteTeam'];
-if (in_array($action, $adminOnly, true) && !$isAdmin) { slow(); fail('Dafür braucht es den Vorstandscode.', 403); }
+$perms = perms($s, $me, $isAdmin);
+$canAct = actable($s, $me);
+$need = ['addEvents' => 'termine', 'deleteEvent' => 'termine', 'createInvites' => 'einladen', 'deleteInvite' => 'einladen',
+  'deleteMember' => 'verwaltung', 'setRoles' => 'verwaltung', 'addTeam' => 'verwaltung', 'renameTeam' => 'verwaltung', 'deleteTeam' => 'verwaltung'];
+if (isset($need[$action]) && !in_array($need[$action], $perms, true)) { slow(); fail('Dafür fehlt dir die Berechtigung.', 403); }
 $result = ['ok' => true];
 
 switch ($action) {
@@ -146,27 +188,55 @@ switch ($action) {
     if ($name === '' || mb_strlen($name) < 2) fail('Bitte deinen Namen eintragen.');
     if ($code === '' || !isset($s['invites'][$code])) { slow(); fail('Diesen Einladungscode gibt es nicht oder er wurde schon benutzt.', 403); }
     if (count($s['members']) >= 500) fail('Zu viele Mitglieder.');
+    // Meldet ein angemeldetes Mitglied eine weitere Person als sein Kind an, wird es automatisch als Elternteil verknüpft.
+    $parent = $in['asChildOf'] ?? null;
+    if ($parent !== null && (!validId($parent) || !in_array($parent, $me, true))) fail('Nicht erlaubt.', 403);
     unset($s['invites'][$code]);
     $token = bin2hex(random_bytes(16)); $id = newId();
-    $s['members'][$id] = ['id' => $id, 'name' => $name, 'teams' => teamIds($s, $in['teams'] ?? []), 'tokenHash' => th($token), 'created' => time()];
+    $s['members'][$id] = ['id' => $id, 'name' => $name, 'teams' => teamIds($s, $in['teams'] ?? []), 'tokenHash' => th($token), 'created' => time(),
+      'roles' => [], 'player' => ($in['player'] ?? true) !== false, 'guardians' => $parent ? [$parent] : []];
     $result = ['ok' => true, 'token' => $token, 'id' => $id];
     break;
   case 'updateMe':
-    $id = $in['memberId'] ?? null; if (!validId($id) || !in_array($id, $me, true)) fail('Nicht erlaubt.', 403);
+    $id = $in['memberId'] ?? null; if (!validId($id) || !in_array($id, $canAct, true)) fail('Nicht erlaubt.', 403);
     $name = str($in['name'] ?? '', 60); if (mb_strlen($name) < 2) fail('Bitte einen Namen eintragen.');
     $s['members'][$id]['name'] = $name; $s['members'][$id]['teams'] = teamIds($s, $in['teams'] ?? []);
+    if (array_key_exists('player', $in)) $s['members'][$id]['player'] = $in['player'] !== false;
     break;
   case 'deleteMe':
-    $id = $in['memberId'] ?? null; if (!validId($id) || !in_array($id, $me, true)) fail('Nicht erlaubt.', 403);
-    // fall through to the same deletion as deleteMember
+    $id = $in['memberId'] ?? null; if (!validId($id) || !in_array($id, $canAct, true)) fail('Nicht erlaubt.', 403);
+    removeMember($s, $id);
+    break;
   case 'deleteMember':
     $id = $in['memberId'] ?? ($in['id'] ?? null); if (!validId($id)) fail('Ungültige Kennung.');
-    unset($s['members'][$id]);
-    foreach ($s['answers'] as $k => $a) if ($a['memberId'] === $id) unset($s['answers'][$k]);
+    removeMember($s, $id);
+    break;
+  case 'setRoles':
+    $id = $in['memberId'] ?? null; if (!validId($id) || !isset($s['members'][$id])) fail('Dieses Mitglied gibt es nicht mehr.');
+    $roles = is_array($in['roles'] ?? null) ? array_values(array_intersect(ROLES, $in['roles'])) : [];
+    $s['members'][$id]['roles'] = $roles;
+    break;
+  case 'linkChild':
+    // Ein Elternteil verknüpft ein bereits angemeldetes Kind über dessen persönlichen Zugangscode.
+    $parent = $in['parentId'] ?? null; if (!validId($parent) || !in_array($parent, $me, true)) fail('Nicht erlaubt.', 403);
+    $ct = strtolower(trim((string)($in['childToken'] ?? '')));
+    $child = null; if (preg_match('/^[a-f0-9]{32}$/', $ct)) foreach ($s['members'] as $m) if ($m['tokenHash'] === th($ct)) $child = $m['id'];
+    if (!$child) { slow(); fail('Diesen Zugangscode gibt es nicht.', 403); }
+    if ($child === $parent) fail('Du kannst dich nicht mit dir selbst verknüpfen.');
+    $g = $s['members'][$child]['guardians'] ?? [];
+    if (!in_array($parent, $g, true)) { if (count($g) >= 4) fail('Es sind schon 4 Eltern verknüpft.'); $g[] = $parent; }
+    $s['members'][$child]['guardians'] = $g;
+    $result = ['ok' => true, 'childId' => $child];
+    break;
+  case 'unlinkChild':
+    $child = $in['childId'] ?? null; $parent = $in['parentId'] ?? null;
+    if (!validId($child) || !validId($parent) || !isset($s['members'][$child])) fail('Ungültige Kennung.');
+    if (!in_array($parent, $me, true) && !in_array($child, $me, true) && !in_array('verwaltung', $perms, true)) fail('Nicht erlaubt.', 403);
+    $s['members'][$child]['guardians'] = array_values(array_diff($s['members'][$child]['guardians'] ?? [], [$parent]));
     break;
   case 'answer':
     $ev = $in['eventId'] ?? null; $m = $in['memberId'] ?? null;
-    if (!validId($m) || !in_array($m, $me, true)) fail('Du kannst nur für dich selbst antworten.', 403);
+    if (!validId($m) || !in_array($m, $canAct, true)) fail('Du kannst nur für dich selbst oder deine Kinder antworten.', 403);
     if (!validId($ev) || !isset($s['events'][$ev])) fail('Diesen Termin gibt es nicht mehr.');
     $st = (string)($in['status'] ?? '');
     if (!in_array($st, ['ja', 'nein', 'vielleicht', ''], true)) fail('Ungültige Antwort.');

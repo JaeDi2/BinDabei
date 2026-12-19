@@ -15,6 +15,13 @@ EINRICHTUNG (einmalig, ca. 10 Minuten, im Plesk)
 
 ABLAUF
 
+- Rollen: Der Vorstand vergibt unter "Verwaltung" > "Mitglieder und Rollen" die Rollen
+  Vorstand (alles), Trainer (Termine und Einladungscodes) und Material. Wer eine Rolle
+  hat, braucht den Vorstandscode nicht mehr; der Code bleibt als Notfallzugang.
+- Eltern: Beim Anmelden "Ich spiele selbst mit" abwählen. Kinder unter "Mein Profil"
+  mit einem weiteren Code anmelden oder ein vorhandenes Kinderprofil über dessen
+  Zugangscode verknüpfen. Danach können Eltern für ihre Kinder zu- und absagen.
+
 - Vorstand: unter "Verwaltung" zuerst die Mannschaften anlegen (z. B. Herren,
   Damen, U15). Termine können für eine, mehrere oder alle Mannschaften gelten.
 

@@ -108,6 +108,17 @@ fieldset.tms input{width:20px;min-height:0;height:20px;margin:0;accent-color:var
 fieldset.tms label:has(input:checked){border-color:var(--blue);background:var(--blue2)}
 .rows li input{flex:1;min-width:0}
 .ver{text-align:center;color:var(--mute);font-size:12px;margin-top:8px}
+label.check{display:flex;gap:10px;align-items:flex-start;font-size:15px;font-weight:500;cursor:pointer}
+label.check input{width:20px;height:20px;min-height:0;margin:2px 0 0;flex:none;accent-color:var(--blue)}
+.roles{display:flex;flex-wrap:wrap;gap:6px}
+.roles .chip{min-height:36px;padding:6px 12px;font-size:13px}
+.rows li.mem{flex-wrap:wrap}
+.rel{font-size:14px;color:var(--mute);margin-top:10px}
+.grid label.check{flex-direction:row}
+.rows li[data-tid]{flex-wrap:wrap}.rows li[data-tid] input{flex:1 1 100%}
+.rows li.mem>span:first-child{flex:1 1 100%}.rows li.mem .roles{flex:1}
+.codes small{order:3;flex:1 1 100%}
+.badge{display:inline-block;font:600 11px Inter,sans-serif;padding:2px 7px;border-radius:6px;background:var(--acc);color:#0e1726;margin-left:6px;vertical-align:middle}
 </style>
 </head>
 <body>
@@ -134,6 +145,7 @@ fieldset.tms label:has(input:checked){border-color:var(--blue);background:var(--
       <p class="small">Den Einladungscode bekommst du vom Vorstand. Er gilt nur einmal.</p>
       <input id="r-code" autocomplete="off" autocapitalize="characters" placeholder="Einladungscode, z. B. ABCD-2345" required>
       <input id="r-name" autocomplete="name" maxlength="60" placeholder="Dein Name (so sehen ihn die anderen)" required>
+      <label class="check"><input type="checkbox" id="r-player" checked> Ich spiele selbst mit (abwählen, wenn du Elternteil, Fahrer oder Betreuer bist)</label>
       <fieldset class="tms" id="r-teams" hidden><legend>Meine Mannschaften (optional, mehrere möglich)</legend><div></div></fieldset>
       <p class="small">Dein Name, deine Mannschaft und deine Zu- und Absagen sind für alle angemeldeten Mitglieder sichtbar. Unter „Mein Profil“ kannst du alles jederzeit ändern oder löschen.</p>
       <div class="err" id="r-err"></div>
@@ -165,14 +177,25 @@ fieldset.tms label:has(input:checked){border-color:var(--blue);background:var(--
     <section class="adm"><h2>Mein Profil</h2><div id="profiles"></div></section>
     <section class="adm">
       <h2>Weitere Person anmelden</h2>
-      <p class="small">Zum Beispiel ein zweites Kind. Dafür braucht es einen weiteren Einladungscode vom Vorstand.</p>
+      <p class="small">Zum Beispiel dein Kind. Dafür braucht es einen weiteren Einladungscode vom Vorstand oder Trainer.</p>
       <form id="f-reg2" class="grid">
         <label>Einladungscode<input id="r2-code" autocomplete="off" autocapitalize="characters" required></label>
         <label>Name<input id="r2-name" maxlength="60" required></label>
         <fieldset class="tms full" id="r2-teams" hidden><legend>Mannschaften (optional)</legend><div></div></fieldset>
+        <label class="check full" id="r2-child-wrap"><input type="checkbox" id="r2-child" checked> Das ist mein Kind (ich darf für es zu- und absagen)</label>
         <label class="full"><button class="pri" type="submit">Anmelden</button></label>
       </form>
       <div class="err" id="r2-err"></div>
+    </section>
+    <section class="adm" id="sec-link">
+      <h2>Kind verknüpfen</h2>
+      <p class="small">Dein Kind hat schon ein eigenes Profil, zum Beispiel auf seinem Handy? Lass dir dort unter „Mein Profil“ den Zugangscode anzeigen und trag ihn hier ein. Danach kannst du für dein Kind zu- und absagen.</p>
+      <form id="f-link" class="grid">
+        <label id="l-parent-wrap">Elternteil<select id="l-parent"></select></label>
+        <label>Zugangscode des Kindes<input id="l-code" autocomplete="off" required></label>
+        <label class="full"><button class="pri" type="submit">Verknüpfen</button></label>
+      </form>
+      <div class="err" id="l-err"></div>
     </section>
     <section class="adm" id="vs-unlock">
       <h2>Vorstandsbereich</h2>
@@ -183,7 +206,7 @@ fieldset.tms label:has(input:checked){border-color:var(--blue);background:var(--
     <p class="ver" id="ver"></p>
   </div>
   <div id="v-adm" data-v="adm" hidden>
-    <section class="adm">
+    <section class="adm" id="sec-inv">
       <h2>Einladungscodes</h2>
       <p class="small">Jeder Code gilt einmal und läuft nach einiger Zeit ab. Gib jedem Mitglied einen eigenen Code, die Mitglieder tragen ihren Namen dann selbst ein.</p>
       <form id="f-inv" class="grid">
@@ -194,13 +217,13 @@ fieldset.tms label:has(input:checked){border-color:var(--blue);background:var(--
       <div class="btns"><button class="ghost" id="copy-inv" hidden>Alle offenen Codes kopieren</button></div>
       <ul class="codes" id="inv"></ul>
     </section>
-    <section class="adm">
+    <section class="adm" id="sec-teams">
       <h2>Mannschaften</h2>
       <p class="small">Spieler wählen ihre Mannschaften bei der Anmeldung oder später unter „Mein Profil“ selbst aus, auch mehrere.</p>
       <form id="f-team" class="grid"><label>Neue Mannschaft<input id="t-name" maxlength="40" placeholder="z. B. Herren, Damen, U15" required></label><label style="justify-content:end"><button class="pri" type="submit">Anlegen</button></label></form>
       <ul class="rows" id="adm-teams"></ul>
     </section>
-    <section class="adm">
+    <section class="adm" id="sec-ev">
       <h2>Termin anlegen</h2>
       <form id="f-ev" class="grid">
         <label>Art<select id="e-type"><option>Training</option><option>Spiel</option><option>Turnier</option><option>Sonstiges</option></select></label>
@@ -215,17 +238,18 @@ fieldset.tms label:has(input:checked){border-color:var(--blue);background:var(--
       </form>
       <ul class="rows" id="adm-ev"></ul>
     </section>
-    <section class="adm">
-      <h2>Angemeldete Mitglieder</h2>
-      <p class="small">Mitglieder melden sich selbst an. Hier könnt ihr nur jemanden entfernen, zum Beispiel nach einem Austritt.</p>
+    <section class="adm" id="sec-mem">
+      <h2>Mitglieder und Rollen</h2>
+      <p class="small">Mitglieder melden sich selbst an. Hier vergebt ihr Rollen oder entfernt jemanden, zum Beispiel nach einem Austritt.</p>
+      <ul class="small" style="margin:6px 0 0;padding-left:18px"><li><b>Vorstand:</b> alles, auch Rollen, Mannschaften und Mitglieder</li><li><b>Trainer:</b> Termine anlegen und Einladungscodes erzeugen</li><li><b>Material:</b> Vereinsmaterial verwalten (kommt als Nächstes)</li></ul>
       <ul class="rows" id="adm-mem"></ul>
     </section>
-    <p style="text-align:center"><button class="ghost" id="vs-off">Vorstandsbereich schließen</button></p>
+    <p style="text-align:center"><button class="ghost" id="vs-off" hidden>Vorstandscode auf diesem Gerät abmelden</button></p>
   </div>
   </div>
   
 </div></main>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js?v=3.1"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
