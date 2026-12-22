@@ -1,10 +1,10 @@
-# BinDabei
+# Teamkabine
 
-**BinDabei** ist eine sehr schlanke Web-App für Zu- und Absagen im Vereinssport. Trainer und Vorstand tragen Trainings, Spiele und Turniere ein, und die Spielerinnen und Spieler sagen mit einem Fingertipp zu, ab oder „vielleicht“. So sieht jeder auf einen Blick, wer zum nächsten Termin kommt.
+**Teamkabine** ist eine sehr schlanke Web-App für Zu- und Absagen im Vereinssport. Trainer und Vorstand tragen Trainings, Spiele und Turniere ein, und die Spielerinnen und Spieler sagen mit einem Fingertipp zu, ab oder „vielleicht“. So sieht jeder auf einen Blick, wer zum nächsten Termin kommt.
 
-**Schlank, schnell eingerichtet, ohne Werbung.** BinDabei besteht aus einer Handvoll Dateien, braucht keine Datenbank und kein Konto bei einem Anbieter und ist in etwa zehn Minuten auf dem Webspace des Vereins eingerichtet. Es gibt keine Werbung, keine Abo-Kosten und keine Datensammelei. Die App macht genau eine Sache: Sie klärt, wer kommt.
+**Schlank, schnell eingerichtet, ohne Werbung.** Die Teamkabine besteht aus einer Handvoll Dateien, braucht keine Datenbank und kein Konto bei einem Anbieter und ist in etwa zehn Minuten auf dem Webspace des Vereins eingerichtet. Es gibt keine Werbung, keine Abo-Kosten und keine Datensammelei. Im Mittelpunkt steht eine Frage: Wer kommt? Dazu kommen nach und nach Vereinsmaterial und Fahrgemeinschaften.
 
-Entstanden ist die App für die Rollhockey-Abteilung in Falkensee. Sie ist aber für jede Sportart und jeden Verein gedacht, ob Fußball, Handball, Volleyball oder Schwimmen.
+Der Bereich für Zu- und Absagen heißt „Bin dabei“, daher auch der Name dieses Repositorys. Entstanden ist die App für die Rollhockey-Abteilung in Falkensee. Sie ist aber für jede Sportart und jeden Verein gedacht, ob Fußball, Handball, Volleyball oder Schwimmen.
 
 ## Was die App kann
 

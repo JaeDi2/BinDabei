@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rollhockey Zusagen</title>
+<title>Teamkabine</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0d3b78">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%230d3b78%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%226%22 fill=%22%23ffc928%22/%3E%3C/svg%3E">
@@ -118,13 +118,14 @@ label.check input{width:20px;height:20px;min-height:0;margin:2px 0 0;flex:none;a
 .rows li[data-tid]{flex-wrap:wrap}.rows li[data-tid] input{flex:1 1 100%}
 .rows li.mem>span:first-child{flex:1 1 100%}.rows li.mem .roles{flex:1}
 .codes small{order:3;flex:1 1 100%}
+header:has(nav[hidden]) .top{padding-bottom:20px}
 .badge{display:inline-block;font:600 11px Inter,sans-serif;padding:2px 7px;border-radius:6px;background:var(--acc);color:#0e1726;margin-left:6px;vertical-align:middle}
 </style>
 </head>
 <body>
 <header><div class="wrap">
   <div class="top">
-    <h1>Rollhockey Falkensee<small>Zu- und Absagen für Training und Spiele</small></h1>
+    <h1>Teamkabine<small><span id="club">Rollhockey Falkensee</span> · Zu- und Absagen für Training und Spiele</small></h1>
     <div class="me" id="me-wrap" hidden></div>
   </div>
   <nav role="tablist" id="nav" hidden>
@@ -250,6 +251,6 @@ label.check input{width:20px;height:20px;min-height:0;margin:2px 0 0;flex:none;a
   
 </div></main>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=4.1"></script>
 </body>
 </html>

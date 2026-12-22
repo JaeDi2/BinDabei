@@ -5,7 +5,8 @@ const WD=['So','Mo','Di','Mi','Do','Fr','Sa'],MO=['Jan','Feb','März','Apr','Mai
 const ST={ja:'Zusage',nein:'Absage',vielleicht:'Vielleicht'};
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
 let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f0-9]{32}$/.test(t))}catch(e){}
-const APPV='4';
+const APPV='4.1';
+const setClub=c=>{if(!c)return;$('#club').textContent=c;document.title='Teamkabine · '+c};
 const ROLE_L={vorstand:'Vorstand',trainer:'Trainer',material:'Material'};
 let teamsAll=[],teamSet=false,vs=ls.get('rhf-vs'),me=ls.get('rhf-me'),myIds=[],events=[],members=[],answers=[],invites=[],admin=false,perms=[],actAs=[],rolesAll=['vorstand','trainer','material'],showPast=false,team='',loaded=false,view='list',shown={};
 const saveTokens=()=>ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');
@@ -20,7 +21,7 @@ const tNames=ids=>(ids||[]).map(tName).filter(Boolean);
 const tBoxes=(sel,checked)=>{const f=$(sel);if(!f)return;const keep=checked??[...f.querySelectorAll('input:checked')].map(i=>i.value);f.hidden=!teamsAll.length&&sel!=='#e-teams';
   f.querySelector('div').innerHTML=teamsAll.length?teamsAll.map(t=>`<label><input type="checkbox" value="${esc(t.id)}"${keep.includes(t.id)?' checked':''}>${esc(t.name)}</label>`).join(''):'<span class="small">Noch keine Mannschaften angelegt.</span>'};
 const tPicked=el=>[...el.querySelectorAll('fieldset.tms input:checked')].map(i=>i.value);
-async function loadPublicTeams(){try{const r=await fetch('api.php?action=teams',{cache:'no-store'});const j=await r.json();teamsAll=j.teams||[];tBoxes('#r-teams')}catch(e){}}
+async function loadPublicTeams(){try{const r=await fetch('api.php?action=teams',{cache:'no-store'});const j=await r.json();setClub(j.club);teamsAll=j.teams||[];tBoxes('#r-teams')}catch(e){}}
 async function copy(text){try{await navigator.clipboard.writeText(text);toast('Kopiert')}catch(e){toast('Kopieren nicht möglich, bitte von Hand markieren.')}}
 
 async function api(body,extra){
@@ -39,7 +40,7 @@ async function refresh(){
   try{
     const j=await api();
     if(j.version&&j.version!==APPV){let done='';try{done=sessionStorage.getItem('rhf-rl')||''}catch(e){}if(done!==j.version){try{sessionStorage.setItem('rhf-rl',j.version)}catch(e){}location.reload();return}}
-    teamsAll=j.teams||[];events=j.events||[];members=j.members||[];answers=j.answers||[];invites=j.invites||[];admin=!!j.admin;myIds=j.me||[];perms=j.perms||(admin?['verwaltung','termine','einladen','material']:[]);actAs=j.actAs||myIds;rolesAll=j.roles||rolesAll;
+    setClub(j.club);teamsAll=j.teams||[];events=j.events||[];members=j.members||[];answers=j.answers||[];invites=j.invites||[];admin=!!j.admin;myIds=j.me||[];perms=j.perms||(admin?['verwaltung','termine','einladen','material']:[]);actAs=j.actAs||myIds;rolesAll=j.roles||rolesAll;
     tokMap={};(j.meMap||[]).forEach((id,i)=>{if(id)tokMap[id]=tokens[i]});
     if(j.meMap&&j.meMap.some(x=>!x)){tokens=tokens.filter((t,i)=>j.meMap[i]);saveTokens()}
     if(!loaded){loaded=true;$('#gate').hidden=true;$('#app').hidden=$('#nav').hidden=false}

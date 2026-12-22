@@ -1,5 +1,8 @@
 <?php
-// ===== Einstellungen der Zu- und Absagen-App =====
+// ===== Einstellungen der Teamkabine =====
+// Name des Vereins oder der Abteilung, erscheint oben in der App.
+$VEREINSNAME = 'Rollhockey Falkensee';
+
 // Vorstandscode: Wer ihn kennt, kann Einladungscodes erzeugen, Termine anlegen
 // und Mitglieder entfernen. Mindestens 8 Zeichen. Bitte unbedingt ändern!
 $VORSTANDSCODE = 'bitte-aendern';

@@ -1,5 +1,6 @@
-Zu- und Absagen-App – Rollhockey Falkensee
-==========================================
+Teamkabine – Rollhockey Falkensee
+=================================
+(Repository: BinDabei)
 
 EINRICHTUNG (einmalig, ca. 10 Minuten, im Plesk)
 

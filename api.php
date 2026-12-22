@@ -8,6 +8,7 @@ if (!is_file(__DIR__ . '/config.php')) { http_response_code(503); echo json_enco
 require __DIR__ . '/config.php';
 // Standardwerte, falls eine ältere config.php diese Einstellungen noch nicht enthält
 $VORSTANDSCODE = $VORSTANDSCODE ?? '';
+$VEREINSNAME = str($VEREINSNAME ?? 'Rollhockey Falkensee', 60);
 $AUFBEWAHRUNG_TAGE = $AUFBEWAHRUNG_TAGE ?? 365;
 $EINLADUNG_GUELTIG_TAGE = $EINLADUNG_GUELTIG_TAGE ?? 60;
 
@@ -15,7 +16,7 @@ const STORE = __DIR__ . '/daten/speicher.php';
 const LOCK  = __DIR__ . '/daten/speicher.lock';
 const GUARD = "<?php exit; ?>\n";
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const APP_VERSION = '4';   // Programmversion (für automatisches Neuladen der Seite)
+const APP_VERSION = '4.1';   // Programmversion (für automatisches Neuladen der Seite)
 const SCHEMA = 4;          // Datenformat-Version; ältere Daten werden beim Update automatisch umgewandelt
 
 function out($data, int $status = 200): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
@@ -108,7 +109,7 @@ if (strlen((string)$VORSTANDSCODE) < 8 || $VORSTANDSCODE === 'bitte-aendern') fa
 ensureMigrated();
 
 // Ohne Anmeldung nur die Namen der Mannschaften (für das Anmeldeformular).
-if (($_GET['action'] ?? '') === 'teams') out(['teams' => sortedTeams(load()), 'version' => APP_VERSION]);
+if (($_GET['action'] ?? '') === 'teams') out(['teams' => sortedTeams(load()), 'version' => APP_VERSION, 'club' => $VEREINSNAME]);
 
 // Wer fragt? Persönliche Zugänge (mehrere pro Gerät möglich, z. B. Eltern für Kinder) und/oder Vorstandscode.
 $tokens = array_slice(array_values(array_filter(array_map('trim', explode(',', (string)($_SERVER['HTTP_X_ZUGANG'] ?? ''))), fn($t) => preg_match('/^[a-f0-9]{32}$/', $t) === 1)), 0, 10);
@@ -159,7 +160,7 @@ if ($method === 'GET') {
   $perms = perms($s, $me, $isAdmin);
   $res = ['version' => APP_VERSION, 'teams' => sortedTeams($s), 'events' => array_values($s['events']), 'members' => publicMembers($s),
     'answers' => array_values($s['answers']), 'me' => $me, 'meMap' => mineMap($s, $tokens), 'actAs' => actable($s, $me),
-    'perms' => $perms, 'admin' => $isAdmin, 'roles' => ROLES];
+    'perms' => $perms, 'admin' => $isAdmin, 'roles' => ROLES, 'club' => $VEREINSNAME];
   if (in_array('einladen', $perms, true)) { $inv = array_values($s['invites']); usort($inv, fn($a, $b) => $b['created'] <=> $a['created']); $res['invites'] = $inv; }
   out($res);
 }
