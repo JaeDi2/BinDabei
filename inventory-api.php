@@ -68,6 +68,9 @@ function normalizeItem(array $input, array $state, ?array $existing = null): arr
         'category' => cleanText($input['category'] ?? ($existing['category'] ?? 'Rollschuhe'), 50),
         'name' => $name,
         'size' => cleanText($input['size'] ?? ($existing['size'] ?? ''), 20),
+        'color' => cleanText($input['color'] ?? ($existing['color'] ?? ''), 40),
+        // Name des Kindes als Text, solange es nicht in der App angemeldet ist (nur für Verwaltung sichtbar)
+        'assignedName' => cleanText($input['assignedName'] ?? ($existing['assignedName'] ?? ''), 60),
         'condition' => $condition,
         'assignedMemberId' => $assigned,
         'location' => cleanText($input['location'] ?? ($existing['location'] ?? 'Turnhalle'), 40) ?: 'Turnhalle',
@@ -108,12 +111,23 @@ $state = readStore();
 if ($action === 'import') {
     // Liste (z. B. aus CSV) in einem Schritt übernehmen. Vorhandene Inventarnummern werden übersprungen, nichts wird überschrieben.
     $rows = is_array($input['items'] ?? null) ? array_slice($input['items'], 0, 500) : [];
-    $created = 0; $skipped = []; $errors = [];
+    $created = 0; $updated = 0; $skipped = []; $errors = [];
     foreach ($rows as $n => $row) {
         if (!is_array($row)) continue;
         $nr = mb_strtolower(cleanText($row['inventoryNumber'] ?? '', 40));
-        $dup = false; foreach ($state['inventory'] as $o) if (mb_strtolower($o['inventoryNumber'] ?? '') === $nr) $dup = true;
-        if ($dup) { $skipped[] = cleanText($row['inventoryNumber'] ?? '', 40); continue; }
+        $dupId = null; foreach ($state['inventory'] as $o) if (mb_strtolower($o['inventoryNumber'] ?? '') === $nr) $dupId = $o['id'];
+        if ($dupId !== null) {
+            // Vorhandener Gegenstand: nur leere Felder ergänzen, nichts überschreiben.
+            $o = $state['inventory'][$dupId]; $chg = false;
+            $color = cleanText($row['color'] ?? '', 40); $model = cleanText($row['name'] ?? '', 100); $an = cleanText($row['assignedName'] ?? '', 60);
+            if ($color !== '' && ($o['color'] ?? '') === '') {
+                $o['color'] = $color; $chg = true;
+                if ($model !== '' && ($o['name'] ?? '') === $model . ', ' . $color) $o['name'] = $model; // altes Format "Modell, Farbe" aufteilen
+            }
+            if ($an !== '' && ($o['assignedName'] ?? '') === '' && empty($o['assignedMemberId'])) { $o['assignedName'] = $an; $chg = true; }
+            if ($chg) { $state['inventory'][$dupId] = $o; $updated++; } else $skipped[] = cleanText($row['inventoryNumber'] ?? '', 40);
+            continue;
+        }
         unset($row['assignedMemberId']); // Zuordnungen nur einzeln in der App
         $name = cleanText($row['name'] ?? '', 100); $cond = $row['condition'] ?? 'gut';
         if ($nr === '' || $name === '' || !in_array($cond, ['neu', 'gut', 'gebraucht', 'defekt'], true)) { $errors[] = 'Zeile ' . ($n + 1); continue; }
@@ -122,7 +136,7 @@ if ($action === 'import') {
     }
     try { writeStore($state); } catch (JsonException $e) { errorReply('Inventardaten konnten nicht kodiert werden.', 500); }
     flock($lock, LOCK_UN); fclose($lock);
-    reply(['ok' => true, 'created' => $created, 'skipped' => $skipped, 'errors' => $errors]);
+    reply(['ok' => true, 'created' => $created, 'updated' => $updated, 'skipped' => $skipped, 'errors' => $errors]);
 }
 if ($action === 'create') {
     $item = normalizeItem($input, $state);

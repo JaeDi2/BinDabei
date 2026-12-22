@@ -177,6 +177,7 @@ async function register(code,name,teamIds,errEl,extra){
   catch(e){errEl.textContent=e.msg;return false}
 }
 document.addEventListener('click',async ev=>{
+  const tr=ev.target.closest('tr[data-editinv]');if(tr){invEdit=invItems.find(i=>i.id===tr.dataset.editinv)||null;renderInv();$('#f-item').scrollIntoView({block:'start'});return}
   const b=ev.target.closest('button');if(!b)return;
   const art=b.closest('[data-ev]'),prof=b.closest('[data-mid]');
   if(b.dataset.gate){setGate(b.dataset.gate)}
@@ -201,7 +202,7 @@ document.addEventListener('click',async ev=>{
   else if(b.dataset.copyinv)copy(fmtCode(b.dataset.copyinv));
   else if(b.id==='copy-inv')copy(invites.map(i=>fmtCode(i.code)).join('\n'));
   else if(b.id==='imp-go'&&impRows.length){const j=await (async()=>{try{return await api({action:'import',items:impRows},{url:'inventory-api.php'})}catch(e){toast(e.msg);return null}})();
-    if(j){toast(j.created+' Gegenstände importiert');$('#imp-info').textContent=`${j.created} importiert`+(j.skipped.length?`, ${j.skipped.length} übersprungen (Nummer schon vorhanden: ${j.skipped.slice(0,10).join(', ')}${j.skipped.length>10?' …':''})`:'')+(j.errors.length?`, fehlerhaft: ${j.errors.join(', ')}`:'')+'.';impRows=[];$('#imp-go').hidden=true;$('#imp-file').value='';loadInv()}}
+    if(j){toast(j.created+' neu, '+(j.updated||0)+' ergänzt');$('#imp-info').textContent=`${j.created} neu angelegt, ${j.updated||0} ergänzt`+(j.skipped.length?`, ${j.skipped.length} unverändert`:'')+(j.errors.length?`, fehlerhaft: ${j.errors.join(', ')}`:'')+'.';impRows=[];$('#imp-go').hidden=true;$('#imp-file').value='';loadInv()}}
   else if(b.id==='inv-new'){invEdit={};renderInv();$('#f-item').scrollIntoView({block:'start'})}
   else if(b.dataset.editinv){invEdit=invItems.find(i=>i.id===b.dataset.editinv)||null;renderInv();$('#f-item').scrollIntoView({block:'start'})}
   else if(b.id==='inv-cancel'){invEdit=null;renderInv()}
@@ -226,7 +227,7 @@ document.addEventListener('submit',async ev=>{
   else if(f.id==='g-vs'){const v=$('#g-vscode').value,err=$('#gv-err');err.textContent='';
     try{await api({action:'checkAdmin'},{vs:v,sess:''});vs=v;ss.set('rhf-vs',vs);f.reset();await refresh();toast('Notfallzugang aktiv')}catch(e){err.textContent=e.msg}}
   else if(f.id==='f-item'){const g=k=>f.querySelector(`[name=${k}]`).value.trim();
-    const body={action:invEdit&&invEdit.id?'update':'create',inventoryNumber:g('nr'),category:g('cat')||'Rollschuhe',name:g('name'),size:g('size'),condition:g('cond'),location:g('loc')||'Turnhalle',assignedMemberId:g('asg')||null,notes:g('notes')};
+    const body={action:invEdit&&invEdit.id?'update':'create',inventoryNumber:g('nr'),category:g('cat')||'Rollschuhe',name:g('name'),size:g('size'),color:g('color'),assignedName:g('aname'),condition:g('cond'),location:g('loc')||'Turnhalle',assignedMemberId:g('asg')||null,notes:g('notes')};
     if(invEdit&&invEdit.id)body.id=invEdit.id;
     const keepOpen=ev.submitter&&ev.submitter.id==='inv-save-next';
     const ok=await invAct(body,invEdit&&invEdit.id?'Gespeichert':'Erfasst',true);
@@ -264,16 +265,17 @@ function readImport(file){
   impRows=[];$('#imp-go').hidden=true;if(!file)return;
   const fr=new FileReader();fr.onload=()=>{const rows=parseCsv(String(fr.result));const head=(rows.shift()||[]).map(h=>h.trim().toLowerCase());
     const col=(...n)=>head.findIndex(h=>n.some(x=>h.startsWith(x)));
-    const c={nr:col('inventarn','nummer','nr'),cat:col('kategor'),name:col('bezeich','name','modell'),size:col('größe','groesse','gr'),cond:col('zustand'),loc:col('standort','lagerort','ort'),notes:col('notiz','bemerk')};
+    const c={nr:col('inventarn','nummer','nr'),cat:col('kategor'),name:col('bezeich','name','modell'),size:col('größe','groesse','gr'),cond:col('zustand'),color:col('farbe'),aname:col('zugeordnet','kind','klammer'),loc:col('standort','lagerort','ort'),notes:col('notiz','bemerk')};
     if(c.nr<0||c.name<0){$('#imp-info').textContent='Spalten Inventarnummer und Bezeichnung nicht gefunden.';return}
     const g=(r,k)=>c[k]>=0?String(r[c[k]]||'').trim():'';
-    impRows=rows.map(r=>({inventoryNumber:g(r,'nr'),category:g(r,'cat')||'Rollschuhe',name:g(r,'name'),size:g(r,'size'),condition:(g(r,'cond')||'gut').toLowerCase(),location:g(r,'loc')||'Turnhalle',notes:g(r,'notes')})).filter(r=>r.inventoryNumber);
+    impRows=rows.map(r=>({inventoryNumber:g(r,'nr'),category:g(r,'cat')||'Rollschuhe',name:g(r,'name'),size:g(r,'size'),condition:(g(r,'cond')||'gut').toLowerCase(),location:g(r,'loc')||'Turnhalle',notes:g(r,'notes'),color:g(r,'color'),assignedName:g(r,'aname')})).filter(r=>r.inventoryNumber);
     const known=new Set(invItems.map(i=>String(i.inventoryNumber).toLowerCase())),dup=impRows.filter(r=>known.has(r.inventoryNumber.toLowerCase())).length;
-    $('#imp-info').textContent=`${impRows.length} Zeilen gelesen`+(dup?`, davon ${dup} schon vorhanden (werden übersprungen)`:'')+'.';$('#imp-go').hidden=!impRows.length};
+    $('#imp-info').textContent=`${impRows.length} Zeilen gelesen`+(dup?`, davon ${dup} schon vorhanden (dort werden nur leere Felder wie Farbe und Name ergänzt)`:'')+'.';$('#imp-go').hidden=!impRows.length};
   fr.readAsText(file,'utf-8');
 }
 // ---- Material (Inventar) ----
 const COND=['neu','gut','gebraucht','defekt'];
+const invWho=(i,byId)=>i.assignedMemberId?((byId[i.assignedMemberId]||{}).name||''):(i.assignedName||'');
 async function loadInv(){try{const j=await api(null,{url:'inventory-api.php'});invItems=j.inventory||[];renderInv()}catch(e){$('#inv-list').innerHTML=`<li><small>${esc(e.msg)}</small></li>`}}
 async function invAct(body,ok,close){
   if(busy)return false;busy=true;$('#item-err').textContent='';
@@ -297,19 +299,21 @@ function renderInv(){
     <label>Suche<input data-invf="q" value="${esc(invF.q)}" placeholder="Nr., Name, Notiz"></label>
     <label class="check full"><input type="checkbox" data-invf="old"${invF.old?' checked':''}> Ausgesonderte zeigen</label>`;
   // freie Größen je Kategorie (Rollschuhe zuerst)
-  const free={};for(const i of act_)if(!i.assignedMemberId&&i.condition!=='defekt'){const k=i.category||'Sonstiges';(free[k]=free[k]||{});free[k][i.size||'ohne Größe']=(free[k][i.size||'ohne Größe']||0)+1}
+  const free={};for(const i of act_)if(!i.assignedMemberId&&!i.assignedName&&i.condition!=='defekt'){const k=i.category||'Sonstiges';(free[k]=free[k]||{});free[k][i.size||'ohne Größe']=(free[k][i.size||'ohne Größe']||0)+1}
   const fk=Object.keys(free).sort((a,b)=>(b==='Rollschuhe')-(a==='Rollschuhe')||a.localeCompare(b,'de'));
   $('#inv-free').innerHTML=fk.length?fk.map(k=>`<p class="small" style="margin:8px 0 4px"><b>${esc(k)}</b></p><div class="roles">${Object.keys(free[k]).sort(sizeSort).map(sz=>`<button class="chip" data-freesize="${esc(sz==='ohne Größe'?'':sz)}">${esc(sz)}: ${free[k][sz]}</button>`).join('')}</div>`).join(''):'<p class="small">Alles ist zugeordnet oder noch nichts erfasst.</p>';
   const q=invF.q.toLowerCase();
   const list=invItems.filter(i=>(invF.old?true:!i.retired)&&(!invF.cat||i.category===invF.cat)&&(!invF.size||i.size===invF.size)&&(!invF.loc||i.location===invF.loc)&&(!invF.cond||i.condition===invF.cond)
-    &&(!invF.asg||(invF.asg==='free'?!i.assignedMemberId:!!i.assignedMemberId))&&(!q||[i.inventoryNumber,i.name,i.notes,(byId[i.assignedMemberId]||{}).name].join(' ').toLowerCase().includes(q)))
-    .sort((a,b)=>String(a.inventoryNumber).localeCompare(String(b.inventoryNumber),'de',{numeric:true}));
+    &&(!invF.asg||(invF.asg==='free'?!invWho(i,byId):!!invWho(i,byId)))&&(!q||[i.inventoryNumber,i.name,i.color,i.notes,invWho(i,byId)].join(' ').toLowerCase().includes(q)))
+    .sort((a,b)=>sizeSort(a.size||'',b.size||'')||String(a.inventoryNumber).localeCompare(String(b.inventoryNumber),'de',{numeric:true}));
   $('#inv-count').textContent=`${list.length} von ${act_.length} Gegenständen`;
-  $('#inv-list').innerHTML=list.length?list.map(i=>{const who=i.assignedMemberId?(byId[i.assignedMemberId]||{}).name:'';
-    return `<li class="mem"><div style="flex:1;min-width:0"><b>${esc(i.inventoryNumber)}</b> · ${esc(i.name)}${i.size?' · Gr. '+esc(i.size):''}${i.retired?' <span class="badge">ausgesondert</span>':''}
-      <br><small>${esc(i.category)} · <span class="cond-${esc(i.condition)}">${esc(i.condition)}</span></small>
-      <br><small>Zugeordnet: <b>${who?esc(who):'niemand (frei)'}</b> · Standort: <b>${esc(i.location||'Turnhalle')}</b></small>${i.notes?`<br><small>${esc(i.notes)}</small>`:''}</div>
-      ${i.retired?`<button class="ghost" data-restoreinv="${esc(i.id)}">Zurückholen</button>`:`<button class="ghost" data-editinv="${esc(i.id)}">Bearbeiten</button>`}</li>`}).join(''):'<li><small>Keine passenden Gegenstände.</small></li>';
+  // Tabelle wie die Liste am Schrank: nach Größe gruppiert, rechts der Name
+  let html='',last=null;
+  for(const i of list){const grp=(i.category||'')+'|'+(i.size||'');
+    if(last!==null&&grp!==last)html+='<tr class="gap"><td colspan="5"></td></tr>';last=grp;
+    const who=invWho(i,byId),linked=!!i.assignedMemberId,note=[i.location&&i.location!=='Turnhalle'?i.location:'',i.notes,i.condition&&i.condition!=='gut'?i.condition:''].filter(Boolean).join(' · ');
+    html+=`<tr data-editinv="${esc(i.id)}" class="${i.retired?'ret':''}${i.condition==='defekt'?' def':''}"><td class="nr">${esc(i.inventoryNumber)}</td><td class="sz">${esc(i.size)}</td><td class="md"><b>${esc(i.name)}</b>${i.color?` <small>${esc(i.color)}</small>`:''}${i.category&&i.category!=='Rollschuhe'?`<br><small>${esc(i.category)}</small>`:''}</td><td class="nt">${esc(note)}${i.retired?' (ausgesondert)':''}</td><td class="nm">${who?esc(who)+(linked?' ✓':''):''}</td></tr>`}
+  $('#inv-list').innerHTML=list.length?`<div class="itab-wrap"><table class="itab"><thead><tr><th>Nr.</th><th>Gr.</th><th>Modell / Farbe</th><th>Notiz</th><th>Name</th></tr></thead><tbody>${html}</tbody></table></div>`:'<p class="small">Keine passenden Gegenstände.</p>';
   // Formular
   const f=$('#f-item'),e=invEdit;f.hidden=!e;$('#inv-new').hidden=!!e;
   if(e){const kids=[...members].sort((a,b)=>(a.player===false)-(b.player===false)||String(a.name).localeCompare(String(b.name),'de'));
@@ -317,7 +321,7 @@ function renderInv(){
     f.querySelector('[name=nr]').value=e.inventoryNumber||nextInvNo();
     f.querySelector('[name=cat]').value=e.category||'Rollschuhe';
     f.querySelector('[name=name]').value=e.name||'';
-    f.querySelector('[name=size]').value=e.size||'';
+    f.querySelector('[name=size]').value=e.size||'';f.querySelector('[name=color]').value=e.color||'';f.querySelector('[name=aname]').value=e.assignedName||'';
     f.querySelector('[name=cond]').innerHTML=COND.map(c=>opt(c,c,e.condition||'gut')).join('');
     f.querySelector('[name=loc]').value=e.location||'Turnhalle';
     f.querySelector('[name=asg]').innerHTML=opt('','niemand (frei)',e.assignedMemberId||'')+kids.map(m=>opt(m.id,m.name+(m.player===false?' (spielt nicht)':''),e.assignedMemberId||'')).join('');

@@ -26,7 +26,8 @@ ABLAUF
   sofort. Der Vorstandscode bleibt Notfallzugang.
 - Material: Wer die Rolle Material oder Abteilungsleitung hat, findet nach der
   Verwaltungs-Anmeldung den Reiter "Material": Gegenstände mit Inventarnummer,
-  Kategorie, Größe, Zustand, Standort und Notiz erfassen und einem Kind fest zuordnen.
+  Kategorie, Modell, Farbe, Größe, Zustand, Standort und Notiz erfassen und einem Kind
+  fest zuordnen (Mitglied der App oder vorerst nur Name). Übersicht als Tabelle nach Größe.
   Filter nach Größe, Zuordnung, Standort und Zustand; "Freie Größen" zeigt, was
   noch nicht zugeordnet ist. Eltern sehen das Material ihres Kindes unter "Mein Profil".
 - Eltern: Beim Anmelden "Ich spiele selbst mit" abwählen. Kinder unter "Mein Profil"

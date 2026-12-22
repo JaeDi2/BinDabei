@@ -115,6 +115,22 @@ label.check input{width:20px;height:20px;min-height:0;margin:2px 0 0;flex:none;a
 .roles{display:flex;flex-wrap:wrap;gap:6px}
 .roles .chip{min-height:36px;padding:6px 12px;font-size:13px}
 .rows li.mem{flex-wrap:wrap}
+.itab-wrap{overflow-x:auto;margin:0 -4px}
+.itab{width:100%;table-layout:fixed;border-collapse:collapse;font-size:14px;line-height:1.25}
+.itab th{text-align:left;font-size:12px;color:var(--mute);font-weight:600;padding:4px 4px;border-bottom:2px solid var(--line)}
+.itab td{padding:5px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.itab tr[data-editinv]{cursor:pointer}
+.itab tr[data-editinv]:hover{background:var(--blue2)}
+.itab th:nth-child(1){width:3.6em}.itab th:nth-child(2){width:2.6em}.itab th:nth-child(4){width:24%}.itab th:nth-child(5){width:26%}
+.itab td{overflow-wrap:anywhere}
+.itab .md small{color:var(--mute)}
+.itab .nr{font-weight:700;white-space:nowrap}
+.itab .sz{font-weight:700}
+.itab .nt{font-size:12px;color:var(--mute)}
+.itab .nm{font-weight:600}
+.itab tr.gap td{padding:0;height:10px;border:0}
+.itab tr.ret{opacity:.5}
+.itab tr.def .nt{color:var(--no);font-weight:600}
 .cond-defekt{color:var(--no);font-weight:600}
 .rel{font-size:14px;color:var(--mute);margin-top:10px}
 .grid label.check{flex-direction:row}
@@ -235,11 +251,13 @@ header:has(nav[hidden]) .top{padding-bottom:20px}
         <h3 class="full" id="item-h" style="font-size:24px">Neuer Gegenstand</h3>
         <label>Inventarnummer<input name="nr" maxlength="40" required></label>
         <label>Kategorie<input name="cat" maxlength="50" list="dl-cat" required></label>
-        <label class="full">Bezeichnung<input name="name" maxlength="100" placeholder="z. B. Rollschuhe Roces, schwarz" required></label>
+        <label>Modell / Bezeichnung<input name="name" maxlength="100" placeholder="z. B. Genial" required></label>
+        <label>Farbe<input name="color" maxlength="40" placeholder="z. B. schwarz grün"></label>
         <label>Größe<input name="size" maxlength="20" placeholder="z. B. 34"></label>
         <label>Zustand<select name="cond"></select></label>
         <label>Standort<input name="loc" maxlength="40" list="dl-loc"></label>
-        <label>Fest zugeordnet an<select name="asg"></select></label>
+        <label>Fest zugeordnet an (in der App)<select name="asg"></select></label>
+        <label>oder Name (Kind noch nicht in der App)<input name="aname" maxlength="60" placeholder="z. B. Vorname"></label>
         <label class="full">Notiz<input name="notes" maxlength="300"></label>
         <div class="err full" id="item-err"></div>
         <div class="btns full"><button class="pri" type="submit">Speichern</button><button class="ghost" type="submit" id="inv-save-next">Speichern und nächsten erfassen</button><button class="ghost" type="button" id="inv-cancel">Abbrechen</button><button class="ghost del" type="button" id="inv-retire">Aussondern</button></div>
@@ -248,7 +266,7 @@ header:has(nav[hidden]) .top{padding-bottom:20px}
     </section>
     <section class="adm">
       <details id="inv-imp"><summary style="cursor:pointer;font-weight:600">Liste importieren (CSV)</summary>
-        <p class="small">Für die erste Erfassung: CSV-Datei mit den Spalten Inventarnummer; Kategorie; Bezeichnung; Größe; Zustand; Standort; Notiz (Trennzeichen Semikolon oder Komma, erste Zeile = Überschriften). Vorhandene Nummern werden übersprungen. Zuordnungen zu Kindern macht ihr danach einzeln.</p>
+        <p class="small">Für die erste Erfassung: CSV-Datei mit den Spalten Inventarnummer; Kategorie; Bezeichnung; Farbe; Größe; Zustand; Standort; Notiz; Zugeordnet (Trennzeichen Semikolon oder Komma, erste Zeile = Überschriften). Bei vorhandenen Nummern werden nur leere Felder ergänzt (z. B. Farbe oder Name), nichts wird überschrieben.</p>
         <input type="file" id="imp-file" accept=".csv,text/csv,text/plain">
         <p class="small" id="imp-info"></p>
         <div class="btns"><button class="pri" id="imp-go" hidden>Importieren</button></div>
@@ -263,7 +281,8 @@ header:has(nav[hidden]) .top{padding-bottom:20px}
       <h2>Bestand</h2>
       <div class="grid" id="inv-filters"></div>
       <p class="small" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span id="inv-count"></span><button class="ghost" id="inv-reset">Filter zurücksetzen</button></p>
-      <ul class="rows" id="inv-list"></ul>
+      <p class="small">Zeile antippen zum Bearbeiten. ✓ = mit einem Mitglied der App verknüpft.</p>
+      <div id="inv-list"></div>
     </section>
   </div>
   <div id="v-adm" data-v="adm" hidden>
