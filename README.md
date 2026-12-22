@@ -12,6 +12,7 @@ Der Bereich für Zu- und Absagen heißt „Bin dabei“, daher auch der Name die
 - **Zusage, Absage oder Vielleicht** mit optionalem Kommentar („komme später“). Jeder Termin zeigt, wer zugesagt hat, wer abgesagt hat und wer noch nicht geantwortet hat.
 - **Mannschaften:** Der Vorstand legt Mannschaften an. Spieler können mehreren Mannschaften angehören, und Termine gelten für eine, mehrere oder alle Mannschaften.
 - **Rollen:** Abteilungsleitung bzw. Vorstand (alles), Trainer (Termine und Einladungen) und Materialverantwortliche. Die Leitung vergibt die Rollen in der App.
+- **Material:** Vereinsmaterial wie Rollschuhe erfassen, Kindern fest zuordnen und nach Größe, Zuordnung, Standort und Zustand filtern. Eltern sehen das Material ihres Kindes.
 - **Eigene Verwaltungs-Anmeldung:** Wer eine Rolle hat, legt sich selbst Benutzername und Passwort an und verwaltet auf `admin.html`. Mitglieder-Zugänge haben keine Verwaltungsrechte, Passwörter werden nur als Hash gespeichert, nach Fehlversuchen wird gesperrt.
 - **Für Eltern:** Eltern melden ihre Kinder an oder verknüpfen ein vorhandenes Kinderprofil und sagen dann für ihre Kinder zu oder ab. Eltern, Fahrer und Betreuer können ein Profil haben, ohne selbst mitzuspielen.
 - **Fürs Handy gemacht:** Die App läuft im Browser, ohne Installation und ohne App-Store.

@@ -5,14 +5,14 @@ const WD=['So','Mo','Di','Mi','Do','Fr','Sa'],MO=['Jan','Feb','März','Apr','Mai
 const ST={ja:'Zusage',nein:'Absage',vielleicht:'Vielleicht'};
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
 let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f0-9]{32}$/.test(t))}catch(e){}
-const APPV='4.2';
+const APPV='4.3';
 // Verwaltungsmodus (./?verwaltung bzw. admin.html): eigene Anmeldung mit Benutzername + Passwort, getrennt vom Mitglieder-Zugang.
 const ADMIN=new URLSearchParams(location.search).has('verwaltung');
 const ss={get:k=>{try{return sessionStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch(e){}}};
 let sess=ADMIN?ss.get('rhf-sess'):'';
 const setClub=c=>{if(!c)return;$('#club').textContent=c;document.title='Teamkabine · '+c};
 const ROLE_L={vorstand:'Abteilungsleitung',trainer:'Trainer',material:'Material'};
-let teamsAll=[],teamSet=false,vs=ADMIN?ss.get('rhf-vs'):'',loginUsers={},sessMember='',me=ls.get('rhf-me'),myIds=[],events=[],members=[],answers=[],invites=[],admin=false,perms=[],actAs=[],rolesAll=['vorstand','trainer','material'],showPast=false,team='',loaded=false,view='list',shown={};
+let teamsAll=[],teamSet=false,vs=ADMIN?ss.get('rhf-vs'):'',loginUsers={},sessMember='',myInv=[],invItems=[],invF={cat:'',size:'',asg:'',loc:'',cond:'',q:'',old:false},invEdit=null,me=ls.get('rhf-me'),myIds=[],events=[],members=[],answers=[],invites=[],admin=false,perms=[],actAs=[],rolesAll=['vorstand','trainer','material'],showPast=false,team='',loaded=false,view='list',shown={};
 const saveTokens=()=>ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');
 const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
 const today=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
@@ -32,7 +32,7 @@ async function api(body,extra){
   const opt={headers:ADMIN?{'X-Sitzung':extra?.sess??sess,'X-Vorstandscode':extra?.vs??vs}:{'X-Zugang':(extra?.tokens||tokens).join(',')},cache:'no-store'};
   if(body){opt.method='POST';opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(body)}
   let r,j={};
-  try{r=await fetch('api.php',opt);j=await r.json().catch(()=>({}))}catch(e){throw{offline:true,msg:'Keine Verbindung. Bitte später erneut versuchen.'}}
+  try{r=await fetch(extra?.url||'api.php',opt);j=await r.json().catch(()=>({}))}catch(e){throw{offline:true,msg:'Keine Verbindung. Bitte später erneut versuchen.'}}
   if(!r.ok)throw{status:r.status,msg:j.fehler||'Fehler '+r.status};
   return j;
 }
@@ -45,10 +45,11 @@ async function refresh(){
   try{
     const j=await api();
     if(j.version&&j.version!==APPV){let done='';try{done=sessionStorage.getItem('rhf-rl')||''}catch(e){}if(done!==j.version){try{sessionStorage.setItem('rhf-rl',j.version)}catch(e){}location.reload();return}}
-    setClub(j.club);teamsAll=j.teams||[];events=j.events||[];members=j.members||[];answers=j.answers||[];invites=j.invites||[];admin=!!j.admin;myIds=j.me||[];perms=j.perms||(admin?['verwaltung','termine','einladen','material']:[]);actAs=j.actAs||myIds;rolesAll=j.roles||rolesAll;loginUsers=j.loginUsers||{};sessMember=j.sessionMember||'';
+    setClub(j.club);teamsAll=j.teams||[];events=j.events||[];members=j.members||[];answers=j.answers||[];invites=j.invites||[];admin=!!j.admin;myIds=j.me||[];perms=j.perms||(admin?['verwaltung','termine','einladen','material']:[]);actAs=j.actAs||myIds;rolesAll=j.roles||rolesAll;myInv=j.myInventory||[];loginUsers=j.loginUsers||{};sessMember=j.sessionMember||'';
     tokMap={};(j.meMap||[]).forEach((id,i)=>{if(id)tokMap[id]=tokens[i]});
     if(j.meMap&&j.meMap.some(x=>!x)){tokens=tokens.filter((t,i)=>j.meMap[i]);saveTokens()}
-    if(!loaded){loaded=true;$('#gate').hidden=true;$('#app').hidden=$('#nav').hidden=false;if(ADMIN)setView('adm')}
+    if(!loaded){loaded=true;$('#gate').hidden=true;$('#app').hidden=$('#nav').hidden=false;if(ADMIN)setView(perms.includes('termine')||perms.includes('verwaltung')?'adm':perms.includes('material')?'mat':'list')}
+    if(ADMIN&&perms.includes('material'))loadInv();
     status('');render();
   }catch(e){
     if(e.status===401&&ADMIN){const was=loaded;sess=vs='';ss.set('rhf-sess','');ss.set('rhf-vs','');showGate();setGate('adm');$('#a-err').textContent=was?'Deine Anmeldung ist abgelaufen. Bitte neu anmelden.':''}
@@ -71,6 +72,7 @@ function render(){
     :mine.length?`Angemeldet als<span class="me-name">${esc(mine[0].name)}${roleTxt?`<span class="badge">${esc(roleTxt)}</span>`:''}</span>`:'';
   const anyAdm=ADMIN&&(has('termine')||has('einladen')||has('verwaltung'));
   $('#tab-adm').hidden=!anyAdm;if(!anyAdm&&view==='adm')setView('list');
+  $('#tab-mat').hidden=!(ADMIN&&has('material'));if($('#tab-mat').hidden&&view==='mat')setView('list');
   $('[data-view=prof]').hidden=ADMIN;if(ADMIN&&view==='prof')setView(anyAdm?'adm':'list');
   $('#adm-logout').hidden=$('#to-app').hidden=!ADMIN;
   const roleOwn=own.filter(m=>(m.roles||[]).length);$('#sec-login').hidden=ADMIN||!roleOwn.length;
@@ -97,6 +99,8 @@ function render(){
   if(showPast)list.reverse();
   $('#events').innerHTML=list.length?list.map(card).join(''):`<div class="empty"><h3>Keine anstehenden Termine</h3><p>${has('termine')?'Unter „Verwaltung“ lassen sich Trainings und Spiele anlegen.':'Vorstand und Trainer tragen Trainings und Spiele hier ein.'}</p></div>`;
   const nm=id=>(byId[id]||{}).name||'';
+  $('#sec-mymat').hidden=ADMIN||!myInv.length;
+  $('#mymat').innerHTML=myInv.map(i=>`<li><div><b>${esc(i.name)}</b>${i.size?' · Gr. '+esc(i.size):''}<br><small>Nr. ${esc(i.inventoryNumber)} · ${esc(i.category)} · Zustand: ${esc(i.condition)} · Standort: ${esc(i.location)}${actAs.length>1?' · für '+esc((byId[i.assignedMemberId]||{}).name||''):''}</small></div></li>`).join('');
   $('#profiles').innerHTML=mine.length?mine.map(m=>{const ti=myIds.indexOf(m.id),isOwn=myIds.includes(m.id);
     const kids=members.filter(k=>(k.guardians||[]).includes(m.id)),gs=(m.guardians||[]).filter(g=>byId[g]);
     return`<div class="prof" data-mid="${esc(m.id)}">
@@ -196,12 +200,19 @@ document.addEventListener('click',async ev=>{
   else if(b.dataset.delinv)act({action:'deleteInvite',code:b.dataset.delinv},'Code gelöscht');
   else if(b.dataset.copyinv)copy(fmtCode(b.dataset.copyinv));
   else if(b.id==='copy-inv')copy(invites.map(i=>fmtCode(i.code)).join('\n'));
+  else if(b.id==='inv-new'){invEdit={};renderInv();$('#f-item').scrollIntoView({block:'start'})}
+  else if(b.dataset.editinv){invEdit=invItems.find(i=>i.id===b.dataset.editinv)||null;renderInv();$('#f-item').scrollIntoView({block:'start'})}
+  else if(b.id==='inv-cancel'){invEdit=null;renderInv()}
+  else if(b.id==='inv-retire')confirmBtn(b,()=>invAct({action:'retire',id:invEdit.id},'Ausgesondert'),'Wirklich aussondern?');
+  else if(b.dataset.restoreinv)invAct({action:'restore',id:b.dataset.restoreinv},'Wieder im Bestand');
+  else if(b.dataset.freesize){invF={...invF,size:b.dataset.freesize,asg:'free'};renderInv()}
+  else if(b.id==='inv-reset'){invF={cat:'',size:'',asg:'',loc:'',cond:'',q:'',old:false};renderInv()}
   else if(b.id==='adm-logout'){try{await api({action:'adminLogout'})}catch(e){}sess=vs='';ss.set('rhf-sess','');ss.set('rhf-vs','');showGate();setGate('adm');toast('Abgemeldet')}
   else if(b.dataset.rmlogin)confirmBtn(b,()=>act({action:'removeLogin',memberId:b.dataset.rmlogin},'Verwaltungs-Zugang gelöscht'),'Wirklich löschen?');
   else if(b.id==='logout')confirmBtn(b,()=>{tokens=[];saveTokens();me='';ls.set('rhf-vs','');ls.set('rhf-me','');tokMap={};setView('list');showGate();setGate('reg')},'Abmelden? Ohne Zugangscode kommst du nicht zurück.');
 });
 document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.matches('[data-cm]')){ev.preventDefault();ev.target.parentElement.querySelector('[data-savecm]').click()}});
-document.addEventListener('change',ev=>{if(ev.target.id==='me'){me=ev.target.value;ls.set('rhf-me',me);render()}});
+document.addEventListener('change',ev=>{if(ev.target.dataset.invf){const k=ev.target.dataset.invf;invF[k]=ev.target.type==='checkbox'?ev.target.checked:ev.target.value;renderInv();return}if(ev.target.id==='me'){me=ev.target.value;ls.set('rhf-me',me);render()}});
 document.addEventListener('submit',async ev=>{
   const f=ev.target;ev.preventDefault();
   if(f.id==='g-reg')register($('#r-code').value,$('#r-name').value.trim(),tPicked(f),$('#r-err'),{player:$('#r-player').checked});
@@ -212,6 +223,12 @@ document.addEventListener('submit',async ev=>{
     try{const j=await api(null,{tokens:[t],vs:''});if(!(j.me||[]).length)throw{msg:'Code unbekannt.'};if(!tokens.includes(t))tokens.push(t);saveTokens();refresh()}catch(e){$('#t-err').textContent=e.status===401?'Diesen Zugangscode gibt es nicht.':e.msg}}
   else if(f.id==='g-vs'){const v=$('#g-vscode').value,err=$('#gv-err');err.textContent='';
     try{await api({action:'checkAdmin'},{vs:v,sess:''});vs=v;ss.set('rhf-vs',vs);f.reset();await refresh();toast('Notfallzugang aktiv')}catch(e){err.textContent=e.msg}}
+  else if(f.id==='f-item'){const g=k=>f.querySelector(`[name=${k}]`).value.trim();
+    const body={action:invEdit&&invEdit.id?'update':'create',inventoryNumber:g('nr'),category:g('cat')||'Rollschuhe',name:g('name'),size:g('size'),condition:g('cond'),location:g('loc')||'Turnhalle',assignedMemberId:g('asg')||null,notes:g('notes')};
+    if(invEdit&&invEdit.id)body.id=invEdit.id;
+    const keepOpen=ev.submitter&&ev.submitter.id==='inv-save-next';
+    const ok=await invAct(body,invEdit&&invEdit.id?'Gespeichert':'Erfasst',true);
+    if(ok&&keepOpen){invEdit={category:body.category,size:'',condition:body.condition,location:body.location};renderInv();f.querySelector('[name=nr]').focus()}}
   else if(f.id==='g-adm'){const err=$('#a-err');err.textContent='';
     try{const j=await api({action:'adminLogin',user:$('#a-user').value,password:$('#a-pw').value},{sess:'',vs:''});sess=j.session;ss.set('rhf-sess',sess);f.reset();await refresh();toast('Willkommen, '+j.name)}catch(e){err.textContent=e.msg}}
   else if(f.hasAttribute('data-login')){act({action:'setLogin',memberId:f.dataset.login,user:f.querySelector('[data-lu]').value.trim(),password:f.querySelector('[data-lp]').value},'Verwaltungs-Zugang gespeichert')}
@@ -230,4 +247,59 @@ const inv=new URLSearchParams(location.search).get('code');if(inv)$('#r-code').v
 refresh();
 setInterval(()=>{if(loaded&&!document.hidden&&!busy&&!document.activeElement?.matches('input,select'))refresh()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&loaded)refresh()});
+
+// ---- Material (Inventar) ----
+const COND=['neu','gut','gebraucht','defekt'];
+async function loadInv(){try{const j=await api(null,{url:'inventory-api.php'});invItems=j.inventory||[];renderInv()}catch(e){$('#inv-list').innerHTML=`<li><small>${esc(e.msg)}</small></li>`}}
+async function invAct(body,ok,close){
+  if(busy)return false;busy=true;$('#item-err').textContent='';
+  try{await api(body,{url:'inventory-api.php'});toast(ok);if(close!==false)invEdit=null;await loadInv();return true}
+  catch(e){if(invEdit)$('#item-err').textContent=e.msg;else toast(e.msg);return false}finally{busy=false}
+}
+function nextInvNo(){let pre='R-',max=0;for(const i of invItems){const m=/^(.*?)(\d+)$/.exec(i.inventoryNumber||'');if(m&&+m[2]>=max){max=+m[2];pre=m[1]}}return pre+String(max+1).padStart(3,'0')}
+const sizeSort=(a,b)=>(parseFloat(a)||999)-(parseFloat(b)||999)||String(a).localeCompare(String(b),'de');
+function renderInv(){
+  if(!$('#v-mat'))return;
+  const byId=Object.fromEntries(members.map(m=>[m.id,m]));
+  const act_=invItems.filter(i=>!i.retired),uniq=k=>[...new Set(act_.map(i=>i[k]).filter(Boolean))];
+  const cats=uniq('category').sort(),sizes=uniq('size').sort(sizeSort),locs=[...new Set(['Turnhalle',...uniq('location')])];
+  const opt=(v,l,sel)=>`<option value="${esc(v)}"${sel===v?' selected':''}>${esc(l)}</option>`;
+  $('#inv-filters').innerHTML=`
+    <label>Kategorie<select data-invf="cat">${opt('','Alle',invF.cat)}${cats.map(c=>opt(c,c,invF.cat)).join('')}</select></label>
+    <label>Größe<select data-invf="size">${opt('','Alle',invF.size)}${sizes.map(c=>opt(c,c,invF.size)).join('')}</select></label>
+    <label>Zuordnung<select data-invf="asg">${opt('','Alle',invF.asg)}${opt('free','Nicht zugeordnet',invF.asg)}${opt('set','Zugeordnet',invF.asg)}</select></label>
+    <label>Standort<select data-invf="loc">${opt('','Alle',invF.loc)}${locs.map(c=>opt(c,c,invF.loc)).join('')}</select></label>
+    <label>Zustand<select data-invf="cond">${opt('','Alle',invF.cond)}${COND.map(c=>opt(c,c,invF.cond)).join('')}</select></label>
+    <label>Suche<input data-invf="q" value="${esc(invF.q)}" placeholder="Nr., Name, Notiz"></label>
+    <label class="check full"><input type="checkbox" data-invf="old"${invF.old?' checked':''}> Ausgesonderte zeigen</label>`;
+  // freie Größen je Kategorie (Rollschuhe zuerst)
+  const free={};for(const i of act_)if(!i.assignedMemberId&&i.condition!=='defekt'){const k=i.category||'Sonstiges';(free[k]=free[k]||{});free[k][i.size||'ohne Größe']=(free[k][i.size||'ohne Größe']||0)+1}
+  const fk=Object.keys(free).sort((a,b)=>(b==='Rollschuhe')-(a==='Rollschuhe')||a.localeCompare(b,'de'));
+  $('#inv-free').innerHTML=fk.length?fk.map(k=>`<p class="small" style="margin:8px 0 4px"><b>${esc(k)}</b></p><div class="roles">${Object.keys(free[k]).sort(sizeSort).map(sz=>`<button class="chip" data-freesize="${esc(sz==='ohne Größe'?'':sz)}">${esc(sz)}: ${free[k][sz]}</button>`).join('')}</div>`).join(''):'<p class="small">Alles ist zugeordnet oder noch nichts erfasst.</p>';
+  const q=invF.q.toLowerCase();
+  const list=invItems.filter(i=>(invF.old?true:!i.retired)&&(!invF.cat||i.category===invF.cat)&&(!invF.size||i.size===invF.size)&&(!invF.loc||i.location===invF.loc)&&(!invF.cond||i.condition===invF.cond)
+    &&(!invF.asg||(invF.asg==='free'?!i.assignedMemberId:!!i.assignedMemberId))&&(!q||[i.inventoryNumber,i.name,i.notes,(byId[i.assignedMemberId]||{}).name].join(' ').toLowerCase().includes(q)))
+    .sort((a,b)=>String(a.inventoryNumber).localeCompare(String(b.inventoryNumber),'de',{numeric:true}));
+  $('#inv-count').textContent=`${list.length} von ${act_.length} Gegenständen`;
+  $('#inv-list').innerHTML=list.length?list.map(i=>{const who=i.assignedMemberId?(byId[i.assignedMemberId]||{}).name:'';
+    return `<li class="mem"><div style="flex:1;min-width:0"><b>${esc(i.inventoryNumber)}</b> · ${esc(i.name)}${i.size?' · Gr. '+esc(i.size):''}${i.retired?' <span class="badge">ausgesondert</span>':''}
+      <br><small>${esc(i.category)} · <span class="cond-${esc(i.condition)}">${esc(i.condition)}</span></small>
+      <br><small>Zugeordnet: <b>${who?esc(who):'niemand (frei)'}</b> · Standort: <b>${esc(i.location||'Turnhalle')}</b></small>${i.notes?`<br><small>${esc(i.notes)}</small>`:''}</div>
+      ${i.retired?`<button class="ghost" data-restoreinv="${esc(i.id)}">Zurückholen</button>`:`<button class="ghost" data-editinv="${esc(i.id)}">Bearbeiten</button>`}</li>`}).join(''):'<li><small>Keine passenden Gegenstände.</small></li>';
+  // Formular
+  const f=$('#f-item'),e=invEdit;f.hidden=!e;$('#inv-new').hidden=!!e;
+  if(e){const kids=[...members].sort((a,b)=>(a.player===false)-(b.player===false)||String(a.name).localeCompare(String(b.name),'de'));
+    $('#item-h').textContent=e.id?'Gegenstand bearbeiten':'Neuer Gegenstand';
+    f.querySelector('[name=nr]').value=e.inventoryNumber||nextInvNo();
+    f.querySelector('[name=cat]').value=e.category||'Rollschuhe';
+    f.querySelector('[name=name]').value=e.name||'';
+    f.querySelector('[name=size]').value=e.size||'';
+    f.querySelector('[name=cond]').innerHTML=COND.map(c=>opt(c,c,e.condition||'gut')).join('');
+    f.querySelector('[name=loc]').value=e.location||'Turnhalle';
+    f.querySelector('[name=asg]').innerHTML=opt('','niemand (frei)',e.assignedMemberId||'')+kids.map(m=>opt(m.id,m.name+(m.player===false?' (spielt nicht)':''),e.assignedMemberId||'')).join('');
+    f.querySelector('[name=notes]').value=e.notes||'';
+    $('#inv-retire').hidden=!e.id;$('#inv-save-next').hidden=!!e.id;
+    $('#dl-cat').innerHTML=[...new Set(['Rollschuhe','Schläger','Helm','Knieschoner','Ellbogenschoner','Handschuhe','Torwartausrüstung',...cats])].map(c=>`<option value="${esc(c)}">`).join('');
+    $('#dl-loc').innerHTML=locs.map(c=>`<option value="${esc(c)}">`).join('');}
+}
 }

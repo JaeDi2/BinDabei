@@ -16,7 +16,7 @@ const STORE = __DIR__ . '/daten/speicher.php';
 const LOCK  = __DIR__ . '/daten/speicher.lock';
 const GUARD = "<?php exit; ?>\n";
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const APP_VERSION = '4.2';   // Programmversion (für automatisches Neuladen der Seite)
+const APP_VERSION = '4.3';   // Programmversion (für automatisches Neuladen der Seite)
 const SCHEMA = 4;          // Datenformat-Version; ältere Daten werden beim Update automatisch umgewandelt
 
 function out($data, int $status = 200): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
@@ -184,6 +184,12 @@ if ($method === 'GET') {
   $lu = []; foreach (array_filter(mineMap($s, $tokens)) as $id) if (isset($s['members'][$id]['login'])) $lu[$id] = $s['members'][$id]['login']['user'];
   if ($lu) $res['loginUsers'] = $lu;
   if ($sess !== '' && ($x = $s['sessions'][th($sess)] ?? null) && in_array($x['memberId'], $me, true)) $res['sessionMember'] = $x['memberId'];
+  // Material, das den eigenen Profilen oder den eigenen Kindern fest zugeordnet ist (für Eltern sichtbar).
+  $acts = actable($s, $me); $mi = [];
+  foreach ($s['inventory'] ?? [] as $it) if (empty($it['retired']) && in_array($it['assignedMemberId'] ?? null, $acts, true))
+    $mi[] = ['inventoryNumber' => $it['inventoryNumber'], 'category' => $it['category'] ?? '', 'name' => $it['name'], 'size' => $it['size'] ?? '',
+      'condition' => $it['condition'] ?? '', 'location' => $it['location'] ?? '', 'assignedMemberId' => $it['assignedMemberId']];
+  $res['myInventory'] = $mi;
   if (in_array('einladen', $perms, true)) { $inv = array_values($s['invites']); usort($inv, fn($a, $b) => $b['created'] <=> $a['created']); $res['invites'] = $inv; }
   out($res);
 }

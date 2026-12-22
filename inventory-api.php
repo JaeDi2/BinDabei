@@ -56,7 +56,8 @@ function normalizeItem(array $input, array $state, ?array $existing = null): arr
             errorReply('Inventarnummer bereits vergeben.', 409);
         }
     }
-    $assigned = $input['assignedMemberId'] ?? ($existing['assignedMemberId'] ?? null);
+    // Ausdrücklich null/leer gesendet = Zuordnung aufheben; Feld fehlt = bisherige Zuordnung behalten.
+    $assigned = array_key_exists('assignedMemberId', $input) ? $input['assignedMemberId'] : ($existing['assignedMemberId'] ?? null);
     if ($assigned === '') $assigned = null;
     if ($assigned !== null && (!idOk($assigned) || !isset($state['members'][$assigned]))) errorReply('Unbekanntes Mitglied.');
     $condition = $input['condition'] ?? ($existing['condition'] ?? 'gut');
@@ -69,7 +70,7 @@ function normalizeItem(array $input, array $state, ?array $existing = null): arr
         'size' => cleanText($input['size'] ?? ($existing['size'] ?? ''), 20),
         'condition' => $condition,
         'assignedMemberId' => $assigned,
-        'location' => $existing['location'] ?? 'Turnhalle',
+        'location' => cleanText($input['location'] ?? ($existing['location'] ?? 'Turnhalle'), 40) ?: 'Turnhalle',
         'notes' => cleanText($input['notes'] ?? ($existing['notes'] ?? ''), 300),
         'retired' => $existing['retired'] ?? false,
     ];
@@ -100,7 +101,7 @@ if ($method !== 'POST') errorReply('Methode nicht erlaubt.', 405);
 $input = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($input)) errorReply('Ungültige JSON-Anfrage.');
 $action = $input['action'] ?? '';
-if (!in_array($action, ['create', 'update', 'retire'], true)) errorReply('Unbekannte Aktion.');
+if (!in_array($action, ['create', 'update', 'retire', 'restore'], true)) errorReply('Unbekannte Aktion.');
 $lock = fopen(INVENTORY_LOCK, 'c');
 if (!$lock || !flock($lock, LOCK_EX)) errorReply('Datenspeicher belegt.', 503);
 $state = readStore();
@@ -112,6 +113,8 @@ if ($action === 'create') {
     if (!idOk($id) || !isset($state['inventory'][$id])) errorReply('Gegenstand nicht gefunden.', 404);
     if ($action === 'retire') {
         $state['inventory'][$id]['retired'] = true;
+    } elseif ($action === 'restore') {
+        $state['inventory'][$id]['retired'] = false;
     } else {
         $state['inventory'][$id] = normalizeItem($input, $state, $state['inventory'][$id]);
     }

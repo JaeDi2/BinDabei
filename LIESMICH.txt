@@ -24,6 +24,11 @@ ABLAUF
   gilt 12 Stunden bzw. bis der Browser-Tab geschlossen wird. Nach 5 falschen Passwörtern
   ist der Benutzername 15 Minuten gesperrt. Wird die Rolle entzogen, endet die Anmeldung
   sofort. Der Vorstandscode bleibt Notfallzugang.
+- Material: Wer die Rolle Material oder Abteilungsleitung hat, findet nach der
+  Verwaltungs-Anmeldung den Reiter "Material": Gegenstände mit Inventarnummer,
+  Kategorie, Größe, Zustand, Standort und Notiz erfassen und einem Kind fest zuordnen.
+  Filter nach Größe, Zuordnung, Standort und Zustand; "Freie Größen" zeigt, was
+  noch nicht zugeordnet ist. Eltern sehen das Material ihres Kindes unter "Mein Profil".
 - Eltern: Beim Anmelden "Ich spiele selbst mit" abwählen. Kinder unter "Mein Profil"
   mit einem weiteren Code anmelden oder ein vorhandenes Kinderprofil über dessen
   Zugangscode verknüpfen. Danach können Eltern für ihre Kinder zu- und absagen.

@@ -27,7 +27,7 @@ header{background:var(--blue);color:#fff;padding:22px max(5vw,16px) 0}
 .wrap{max-width:760px;margin:0 auto}
 .top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between}
 .top .logo{width:64px;height:auto;flex:none;align-self:flex-start;margin:4px 0 0}
-h1{flex:1;font-size:clamp(32px,6vw,46px);text-wrap:balance}
+h1{flex:1 1 220px;font-size:clamp(32px,6vw,46px);text-wrap:balance}
 h1 small{display:block;font:500 15px/1.4 Inter,sans-serif;color:#f6d3cf;margin-top:6px}
 .me{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#f6d3cf}
 .me select{background:#fff;color:#0e1726;border:0;border-radius:10px;padding:10px 12px;font:600 16px Inter,sans-serif;min-height:44px;max-width:260px}
@@ -115,6 +115,7 @@ label.check input{width:20px;height:20px;min-height:0;margin:2px 0 0;flex:none;a
 .roles{display:flex;flex-wrap:wrap;gap:6px}
 .roles .chip{min-height:36px;padding:6px 12px;font-size:13px}
 .rows li.mem{flex-wrap:wrap}
+.cond-defekt{color:var(--no);font-weight:600}
 .rel{font-size:14px;color:var(--mute);margin-top:10px}
 .grid label.check{flex-direction:row}
 .rows li[data-tid]{flex-wrap:wrap}.rows li[data-tid] input{flex:1 1 100%}
@@ -135,6 +136,7 @@ header:has(nav[hidden]) .top{padding-bottom:20px}
     <button role="tab" data-view="list" aria-selected="true">Termine</button>
     <button role="tab" data-view="prof" aria-selected="false">Mein Profil</button>
     <button role="tab" data-view="adm" aria-selected="false" id="tab-adm" hidden>Verwaltung</button>
+    <button role="tab" data-view="mat" aria-selected="false" id="tab-mat" hidden>Material</button>
   </nav>
 </div></header>
 <main><div class="wrap">
@@ -188,6 +190,11 @@ header:has(nav[hidden]) .top{padding-bottom:20px}
   </div>
   <div id="v-prof" data-v="prof" hidden>
     <section class="adm"><h2>Mein Profil</h2><div id="profiles"></div></section>
+    <section class="adm" id="sec-mymat" hidden>
+      <h2>Mein Vereinsmaterial</h2>
+      <p class="small">Dieses Material ist dir oder deinem Kind fest zugeordnet.</p>
+      <ul class="rows" id="mymat"></ul>
+    </section>
     <section class="adm">
       <h2>Weitere Person anmelden</h2>
       <p class="small">Zum Beispiel dein Kind. Dafür braucht es einen weiteren Einladungscode vom Vorstand oder Trainer.</p>
@@ -218,6 +225,38 @@ header:has(nav[hidden]) .top{padding-bottom:20px}
     </section>
     <p style="text-align:center"><button class="ghost" id="logout">Auf diesem Gerät abmelden</button></p>
     <p class="ver" id="ver"></p>
+  </div>
+  <div id="v-mat" data-v="mat" hidden>
+    <section class="adm">
+      <h2>Material</h2>
+      <p class="small">Vereinsmaterial erfassen und Kindern fest zuordnen. Zuordnung und Standort sind unabhängig: Zugeordnete Rollschuhe bleiben normalerweise in der Turnhalle.</p>
+      <div class="btns"><button class="pri" id="inv-new">Gegenstand erfassen</button></div>
+      <form id="f-item" class="grid" hidden>
+        <h3 class="full" id="item-h" style="font-size:24px">Neuer Gegenstand</h3>
+        <label>Inventarnummer<input name="nr" maxlength="40" required></label>
+        <label>Kategorie<input name="cat" maxlength="50" list="dl-cat" required></label>
+        <label class="full">Bezeichnung<input name="name" maxlength="100" placeholder="z. B. Rollschuhe Roces, schwarz" required></label>
+        <label>Größe<input name="size" maxlength="20" placeholder="z. B. 34"></label>
+        <label>Zustand<select name="cond"></select></label>
+        <label>Standort<input name="loc" maxlength="40" list="dl-loc"></label>
+        <label>Fest zugeordnet an<select name="asg"></select></label>
+        <label class="full">Notiz<input name="notes" maxlength="300"></label>
+        <div class="err full" id="item-err"></div>
+        <div class="btns full"><button class="pri" type="submit">Speichern</button><button class="ghost" type="submit" id="inv-save-next">Speichern und nächsten erfassen</button><button class="ghost" type="button" id="inv-cancel">Abbrechen</button><button class="ghost del" type="button" id="inv-retire">Aussondern</button></div>
+        <datalist id="dl-cat"></datalist><datalist id="dl-loc"></datalist>
+      </form>
+    </section>
+    <section class="adm">
+      <h2>Freie Größen</h2>
+      <p class="small">Nicht zugeordnet und nicht defekt. Antippen zeigt die passenden Gegenstände.</p>
+      <div id="inv-free"></div>
+    </section>
+    <section class="adm">
+      <h2>Bestand</h2>
+      <div class="grid" id="inv-filters"></div>
+      <p class="small" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span id="inv-count"></span><button class="ghost" id="inv-reset">Filter zurücksetzen</button></p>
+      <ul class="rows" id="inv-list"></ul>
+    </section>
   </div>
   <div id="v-adm" data-v="adm" hidden>
     <section class="adm" id="sec-inv">
@@ -264,6 +303,6 @@ header:has(nav[hidden]) .top{padding-bottom:20px}
   
 </div></main>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js?v=4.2"></script>
+<script src="app.js?v=4.3"></script>
 </body>
 </html>
