@@ -5,7 +5,7 @@ const WD=['So','Mo','Di','Mi','Do','Fr','Sa'],MO=['Jan','Feb','März','Apr','Mai
 const ST={ja:'Zusage',nein:'Absage',vielleicht:'Vielleicht'};
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
 let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f0-9]{32}$/.test(t))}catch(e){}
-const APPV='4.3';
+const APPV='4.4';
 // Verwaltungsmodus (./?verwaltung bzw. admin.html): eigene Anmeldung mit Benutzername + Passwort, getrennt vom Mitglieder-Zugang.
 const ADMIN=new URLSearchParams(location.search).has('verwaltung');
 const ss={get:k=>{try{return sessionStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch(e){}}};
