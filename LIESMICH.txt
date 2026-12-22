@@ -10,15 +10,20 @@ EINRICHTUNG (einmalig, ca. 10 Minuten, im Plesk)
    Es entsteht der Ordner "zusagen" mit index.html, api.php, config.php usw.
    Die ZIP-Datei danach löschen.
 4. zusagen/config.php öffnen (Bearbeiten) und einen eigenen VORSTANDSCODE
-   eintragen (mind. 8 Zeichen, nur Vorstand und Trainer kennen ihn). Speichern.
-5. Im Browser öffnen: https://EURE-DOMAIN/zusagen/
-   > "Vorstand" > Vorstandscode eingeben.
+   eintragen (mind. 8 Zeichen, nur als Notfallzugang für die Leitung). Speichern.
+5. Im Browser öffnen: https://EURE-DOMAIN/zusagen/admin.html
+   > "Notfallzugang mit Vorstandscode" > Vorstandscode eingeben.
 
 ABLAUF
 
-- Rollen: Der Vorstand vergibt unter "Verwaltung" > "Mitglieder und Rollen" die Rollen
-  Vorstand (alles), Trainer (Termine und Einladungscodes) und Material. Wer eine Rolle
-  hat, braucht den Vorstandscode nicht mehr; der Code bleibt als Notfallzugang.
+- Rollen: Die Leitung vergibt unter "Verwaltung" > "Mitglieder und Rollen" die Rollen
+  Abteilungsleitung (alles), Trainer (Termine und Einladungscodes) und Material.
+- Verwaltungs-Anmeldung: Wer eine Rolle hat, legt in der App unter "Mein Profil" >
+  "Zugang zur Verwaltung" einmal Benutzername und Passwort (mind. 10 Zeichen) fest und
+  meldet sich damit auf admin.html an. Nur dort gibt es die Verwaltung. Die Anmeldung
+  gilt 12 Stunden bzw. bis der Browser-Tab geschlossen wird. Nach 5 falschen Passwörtern
+  ist der Benutzername 15 Minuten gesperrt. Wird die Rolle entzogen, endet die Anmeldung
+  sofort. Der Vorstandscode bleibt Notfallzugang.
 - Eltern: Beim Anmelden "Ich spiele selbst mit" abwählen. Kinder unter "Mein Profil"
   mit einem weiteren Code anmelden oder ein vorhandenes Kinderprofil über dessen
   Zugangscode verknüpfen. Danach können Eltern für ihre Kinder zu- und absagen.

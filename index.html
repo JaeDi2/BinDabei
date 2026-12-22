@@ -61,7 +61,7 @@ main{padding:20px max(5vw,16px) 48px}
 .cm{display:flex;gap:8px;margin-top:8px}
 input,select,textarea{font:16px Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
 button.pri{background:var(--blue);color:#fff;border:0;border-radius:10px;padding:10px 18px;font:600 16px Inter,sans-serif;min-height:44px;cursor:pointer}
-button.ghost{background:none;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 12px;font:500 14px Inter,sans-serif;min-height:40px;cursor:pointer}
+button.ghost,a.ghost{display:inline-flex;align-items:center;text-decoration:none;background:none;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 12px;font:500 14px Inter,sans-serif;min-height:40px;cursor:pointer}
 button.del{color:var(--no)}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 details{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
@@ -119,6 +119,7 @@ label.check input{width:20px;height:20px;min-height:0;margin:2px 0 0;flex:none;a
 .rows li.mem>span:first-child{flex:1 1 100%}.rows li.mem .roles{flex:1}
 .codes small{order:3;flex:1 1 100%}
 header:has(nav[hidden]) .top{padding-bottom:20px}
+.linkbtn{background:none;border:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer;min-height:40px;padding:0}
 .badge{display:inline-block;font:600 11px Inter,sans-serif;padding:2px 7px;border-radius:6px;background:var(--acc);color:#0e1726;margin-left:6px;vertical-align:middle}
 </style>
 </head>
@@ -136,11 +137,11 @@ header:has(nav[hidden]) .top{padding-bottom:20px}
 </div></header>
 <main><div class="wrap">
   <div id="gate" class="gate" hidden>
-    <h2>Willkommen</h2>
-    <div class="tabs2" role="tablist">
+    <h2 id="gate-h">Willkommen</h2>
+    <div class="tabs2" role="tablist" id="gate-tabs">
       <button class="chip" data-gate="reg" aria-pressed="true">Neu anmelden</button>
       <button class="chip" data-gate="token" aria-pressed="false">Schon angemeldet</button>
-      <button class="chip" data-gate="vs" aria-pressed="false">Vorstand</button>
+      <a class="chip" href="./?verwaltung" style="text-decoration:none;display:inline-flex;align-items:center">Verwaltung</a>
     </div>
     <form id="g-reg" data-g="reg">
       <p class="small">Den Einladungscode bekommst du vom Vorstand. Er gilt nur einmal.</p>
@@ -158,11 +159,20 @@ header:has(nav[hidden]) .top{padding-bottom:20px}
       <div class="err" id="t-err"></div>
       <button class="pri" type="submit">Weiter</button>
     </form>
+    <form id="g-adm" data-g="adm" hidden>
+      <p class="small">Für Abteilungsleitung, Trainer und Materialverantwortliche. Benutzername und Passwort legst du einmal in der App unter „Mein Profil“ fest.</p>
+      <input id="a-user" autocomplete="username" autocapitalize="none" placeholder="Benutzername" required>
+      <input id="a-pw" type="password" autocomplete="current-password" placeholder="Passwort" required>
+      <div class="err" id="a-err"></div>
+      <button class="pri" type="submit">Anmelden</button>
+      <p class="small" style="text-align:center"><button type="button" class="linkbtn" data-gate="vs">Notfallzugang mit Vorstandscode</button> · <a href="./">Zur Mitglieder-App</a></p>
+    </form>
     <form id="g-vs" data-g="vs" hidden>
-      <p class="small">Nur für Vorstand und Trainer: Einladungscodes erzeugen und Termine anlegen.</p>
+      <p class="small">Notfallzugang mit dem Vorstandscode aus config.php, falls niemand mit Verwaltungsrolle sich anmelden kann.</p>
       <input id="g-vscode" type="password" autocomplete="current-password" placeholder="Vorstandscode" required>
       <div class="err" id="gv-err"></div>
       <button class="pri" type="submit">Weiter</button>
+      <p class="small" style="text-align:center"><button type="button" class="linkbtn" data-gate="adm">Zurück zur Anmeldung</button></p>
     </form>
   </div>
   <div id="app" hidden>
@@ -198,10 +208,11 @@ header:has(nav[hidden]) .top{padding-bottom:20px}
       </form>
       <div class="err" id="l-err"></div>
     </section>
-    <section class="adm" id="vs-unlock">
-      <h2>Vorstandsbereich</h2>
-      <form id="f-vs" class="grid"><label>Vorstandscode<input id="vs" type="password" autocomplete="off" required></label><label style="justify-content:end"><button class="pri" type="submit">Freischalten</button></label></form>
-      <div class="err" id="vs-err"></div>
+    <section class="adm" id="sec-login" hidden>
+      <h2>Zugang zur Verwaltung</h2>
+      <p class="small">Du hast eine Verwaltungsrolle. Termine, Einladungen, Mannschaften und Material verwaltest du auf der eigenen Verwaltungsseite mit Benutzername und Passwort.</p>
+      <div id="login-list"></div>
+      <p style="margin:12px 0 0"><a class="ghost" href="./?verwaltung">Zur Verwaltungs-Anmeldung</a></p>
     </section>
     <p style="text-align:center"><button class="ghost" id="logout">Auf diesem Gerät abmelden</button></p>
     <p class="ver" id="ver"></p>
@@ -242,15 +253,15 @@ header:has(nav[hidden]) .top{padding-bottom:20px}
     <section class="adm" id="sec-mem">
       <h2>Mitglieder und Rollen</h2>
       <p class="small">Mitglieder melden sich selbst an. Hier vergebt ihr Rollen oder entfernt jemanden, zum Beispiel nach einem Austritt.</p>
-      <ul class="small" style="margin:6px 0 0;padding-left:18px"><li><b>Vorstand:</b> alles, auch Rollen, Mannschaften und Mitglieder</li><li><b>Trainer:</b> Termine anlegen und Einladungscodes erzeugen</li><li><b>Material:</b> Vereinsmaterial verwalten (kommt als Nächstes)</li></ul>
+      <ul class="small" style="margin:6px 0 0;padding-left:18px"><li><b>Abteilungsleitung:</b> alles, auch Rollen, Mannschaften und Mitglieder</li><li><b>Trainer:</b> Termine anlegen und Einladungscodes erzeugen</li><li><b>Material:</b> Vereinsmaterial verwalten (kommt als Nächstes)</li></ul>
       <ul class="rows" id="adm-mem"></ul>
     </section>
-    <p style="text-align:center"><button class="ghost" id="vs-off" hidden>Vorstandscode auf diesem Gerät abmelden</button></p>
+    <p style="text-align:center"><button class="ghost" id="adm-logout" hidden>Abmelden</button> <a class="ghost" id="to-app" href="./" hidden>Zur Mitglieder-App</a></p>
   </div>
   </div>
   
 </div></main>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js?v=4.1"></script>
+<script src="app.js?v=4.2"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 <?php
 /** BinDabei inventory API, first implementation slice of issue #1.
  * Uses the existing data file and lock. No changes to existing API required.
- * Access: board code or a member token whose roles include 'vorstand' or 'material'.
+ * Access: board code or an admin session (username + password) of a member with role 'vorstand' or 'material'.
  */
 declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
@@ -75,18 +75,18 @@ function normalizeItem(array $input, array $state, ?array $existing = null): arr
     ];
 }
 
-// Zugriff: Vorstandscode (Notfallzugang) oder persönlicher Zugang eines Mitglieds mit Rolle Vorstand oder Material.
+// Zugriff: Vorstandscode (Notfallzugang) oder Verwaltungs-Sitzung (admin-Anmeldung) eines Mitglieds mit Rolle Vorstand oder Material.
 function inventoryAllowed(string $secret): bool {
     $provided = (string)($_SERVER['HTTP_X_VORSTANDSCODE'] ?? '');
     if ($provided !== '' && hash_equals($secret, $provided)) return true;
-    $tokens = array_filter(array_map('trim', explode(',', (string)($_SERVER['HTTP_X_ZUGANG'] ?? ''))), fn($t) => preg_match('/^[a-f0-9]{32}$/D', $t) === 1);
-    if (!$tokens || !is_file(INVENTORY_STORE)) return false;
+    $sess = (string)($_SERVER['HTTP_X_SITZUNG'] ?? '');
+    if (preg_match('/^[a-f0-9]{64}$/D', $sess) !== 1) $sess = '';
+    if ($sess === '' || !is_file(INVENTORY_STORE)) return false;
     $state = json_decode(substr((string)file_get_contents(INVENTORY_STORE), strlen(INVENTORY_GUARD)), true);
     if (!is_array($state)) return false;
-    $hashes = array_map(fn($t) => hash('sha256', 'rhf|' . $t), array_slice(array_values($tokens), 0, 10));
-    foreach ($state['members'] ?? [] as $m) {
-        if (in_array($m['tokenHash'] ?? '', $hashes, true) && array_intersect($m['roles'] ?? [], INVENTORY_ROLES)) return true;
-    }
+    // Verwaltungs-Sitzung aus admin.html
+    if ($sess !== '' && ($x = $state['sessions'][hash('sha256', 'rhf|' . $sess)] ?? null) && ($x['expires'] ?? 0) > time()
+        && array_intersect($state['members'][$x['memberId']]['roles'] ?? [], INVENTORY_ROLES)) return true;
     return false;
 }
 if (!inventoryAllowed($secret)) { usleep(800000); errorReply('Nicht berechtigt.', 403); }

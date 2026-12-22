@@ -5,10 +5,14 @@ const WD=['So','Mo','Di','Mi','Do','Fr','Sa'],MO=['Jan','Feb','März','Apr','Mai
 const ST={ja:'Zusage',nein:'Absage',vielleicht:'Vielleicht'};
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
 let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f0-9]{32}$/.test(t))}catch(e){}
-const APPV='4.1';
+const APPV='4.2';
+// Verwaltungsmodus (./?verwaltung bzw. admin.html): eigene Anmeldung mit Benutzername + Passwort, getrennt vom Mitglieder-Zugang.
+const ADMIN=new URLSearchParams(location.search).has('verwaltung');
+const ss={get:k=>{try{return sessionStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch(e){}}};
+let sess=ADMIN?ss.get('rhf-sess'):'';
 const setClub=c=>{if(!c)return;$('#club').textContent=c;document.title='Teamkabine · '+c};
-const ROLE_L={vorstand:'Vorstand',trainer:'Trainer',material:'Material'};
-let teamsAll=[],teamSet=false,vs=ls.get('rhf-vs'),me=ls.get('rhf-me'),myIds=[],events=[],members=[],answers=[],invites=[],admin=false,perms=[],actAs=[],rolesAll=['vorstand','trainer','material'],showPast=false,team='',loaded=false,view='list',shown={};
+const ROLE_L={vorstand:'Abteilungsleitung',trainer:'Trainer',material:'Material'};
+let teamsAll=[],teamSet=false,vs=ADMIN?ss.get('rhf-vs'):'',loginUsers={},sessMember='',me=ls.get('rhf-me'),myIds=[],events=[],members=[],answers=[],invites=[],admin=false,perms=[],actAs=[],rolesAll=['vorstand','trainer','material'],showPast=false,team='',loaded=false,view='list',shown={};
 const saveTokens=()=>ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');
 const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
 const today=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
@@ -25,29 +29,31 @@ async function loadPublicTeams(){try{const r=await fetch('api.php?action=teams',
 async function copy(text){try{await navigator.clipboard.writeText(text);toast('Kopiert')}catch(e){toast('Kopieren nicht möglich, bitte von Hand markieren.')}}
 
 async function api(body,extra){
-  const opt={headers:{'X-Zugang':(extra?.tokens||tokens).join(','),'X-Vorstandscode':extra?.vs??vs},cache:'no-store'};
+  const opt={headers:ADMIN?{'X-Sitzung':extra?.sess??sess,'X-Vorstandscode':extra?.vs??vs}:{'X-Zugang':(extra?.tokens||tokens).join(',')},cache:'no-store'};
   if(body){opt.method='POST';opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(body)}
   let r,j={};
   try{r=await fetch('api.php',opt);j=await r.json().catch(()=>({}))}catch(e){throw{offline:true,msg:'Keine Verbindung. Bitte später erneut versuchen.'}}
   if(!r.ok)throw{status:r.status,msg:j.fehler||'Fehler '+r.status};
   return j;
 }
-function showGate(){loaded=false;$('#gate').hidden=false;$('#app').hidden=$('#nav').hidden=$('#me-wrap').hidden=true}
+function showGate(){loaded=false;$('#gate').hidden=false;$('#app').hidden=$('#nav').hidden=$('#me-wrap').hidden=true;
+  if(ADMIN){$('#gate-h').textContent='Verwaltung';$('#gate-tabs').hidden=true;if(![...$$('[data-g]')].some(f=>!f.hidden&&(f.dataset.g==='adm'||f.dataset.g==='vs')))setGate('adm')}}
 function setGate(g){$$('[data-gate]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.gate===g));$$('[data-g]').forEach(f=>f.hidden=f.dataset.g!==g)}
 function setView(v){view=v;$$('[data-view]').forEach(b=>b.setAttribute('aria-selected',b.dataset.view===v));$$('[data-v]').forEach(d=>d.hidden=d.dataset.v!==v);window.scrollTo(0,0)}
 async function refresh(){
-  if(!tokens.length&&!vs){showGate();loadPublicTeams();return}
+  if(ADMIN?(!sess&&!vs):!tokens.length){showGate();loadPublicTeams();return}
   try{
     const j=await api();
     if(j.version&&j.version!==APPV){let done='';try{done=sessionStorage.getItem('rhf-rl')||''}catch(e){}if(done!==j.version){try{sessionStorage.setItem('rhf-rl',j.version)}catch(e){}location.reload();return}}
-    setClub(j.club);teamsAll=j.teams||[];events=j.events||[];members=j.members||[];answers=j.answers||[];invites=j.invites||[];admin=!!j.admin;myIds=j.me||[];perms=j.perms||(admin?['verwaltung','termine','einladen','material']:[]);actAs=j.actAs||myIds;rolesAll=j.roles||rolesAll;
+    setClub(j.club);teamsAll=j.teams||[];events=j.events||[];members=j.members||[];answers=j.answers||[];invites=j.invites||[];admin=!!j.admin;myIds=j.me||[];perms=j.perms||(admin?['verwaltung','termine','einladen','material']:[]);actAs=j.actAs||myIds;rolesAll=j.roles||rolesAll;loginUsers=j.loginUsers||{};sessMember=j.sessionMember||'';
     tokMap={};(j.meMap||[]).forEach((id,i)=>{if(id)tokMap[id]=tokens[i]});
     if(j.meMap&&j.meMap.some(x=>!x)){tokens=tokens.filter((t,i)=>j.meMap[i]);saveTokens()}
-    if(!loaded){loaded=true;$('#gate').hidden=true;$('#app').hidden=$('#nav').hidden=false}
+    if(!loaded){loaded=true;$('#gate').hidden=true;$('#app').hidden=$('#nav').hidden=false;if(ADMIN)setView('adm')}
     status('');render();
   }catch(e){
-    if(e.status===401){tokens=[];saveTokens();if(vs){vs='';ls.set('rhf-vs','')}showGate();loadPublicTeams();setGate('reg');$('#r-err').textContent=loaded?'Dein Zugang gilt nicht mehr. Bitte neu anmelden.':''}
-    else if(!loaded){showGate();loadPublicTeams();$('#r-err').textContent=e.msg}
+    if(e.status===401&&ADMIN){const was=loaded;sess=vs='';ss.set('rhf-sess','');ss.set('rhf-vs','');showGate();setGate('adm');$('#a-err').textContent=was?'Deine Anmeldung ist abgelaufen. Bitte neu anmelden.':''}
+    else if(e.status===401){tokens=[];saveTokens();showGate();loadPublicTeams();setGate('reg');$('#r-err').textContent=loaded?'Dein Zugang gilt nicht mehr. Bitte neu anmelden.':''}
+    else if(!loaded){showGate();loadPublicTeams();$(ADMIN?'#a-err':'#r-err').textContent=e.msg}
     else status(e.msg+' Die Anzeige ist evtl. nicht aktuell.',true);
   }
 }
@@ -57,12 +63,25 @@ function render(){
   if(!actAs.includes(me))me=actAs[0]||'';ls.set('rhf-me',me);
   const mine=actAs.map(id=>byId[id]).filter(Boolean),own=myIds.map(id=>byId[id]).filter(Boolean);
   const roleTxt=[...new Set(own.flatMap(m=>m.roles||[]))].map(r=>ROLE_L[r]).filter(Boolean).join(', ');
-  const mw=$('#me-wrap');mw.hidden=!mine.length;
+  const mw=$('#me-wrap');mw.hidden=!mine.length&&!ADMIN;
+  if(ADMIN){const who=sessMember?(byId[sessMember]||{}).name:'Notfallzugang (Vorstandscode)';
+    mw.innerHTML=`Verwaltung<span class="me-name">${esc(who||'')}${roleTxt?`<span class="badge">${esc(roleTxt)}</span>`:''}</span>`}
+  else
   mw.innerHTML=mine.length>1?`<label class="me">Ich antworte für<select id="me">${mine.map(m=>`<option value="${esc(m.id)}"${m.id===me?' selected':''}>${esc(m.name)}</option>`).join('')}</select></label>`
     :mine.length?`Angemeldet als<span class="me-name">${esc(mine[0].name)}${roleTxt?`<span class="badge">${esc(roleTxt)}</span>`:''}</span>`:'';
-  const anyAdm=has('termine')||has('einladen')||has('verwaltung');
+  const anyAdm=ADMIN&&(has('termine')||has('einladen')||has('verwaltung'));
   $('#tab-adm').hidden=!anyAdm;if(!anyAdm&&view==='adm')setView('list');
-  $('#vs-unlock').hidden=admin;$('#vs-off').hidden=!admin;
+  $('[data-view=prof]').hidden=ADMIN;if(ADMIN&&view==='prof')setView(anyAdm?'adm':'list');
+  $('#adm-logout').hidden=$('#to-app').hidden=!ADMIN;
+  const roleOwn=own.filter(m=>(m.roles||[]).length);$('#sec-login').hidden=ADMIN||!roleOwn.length;
+  $('#login-list').innerHTML=roleOwn.map(m=>`<form class="grid" data-login="${esc(m.id)}" style="margin-top:10px">
+    ${roleOwn.length>1?`<p class="full" style="margin:0;font-weight:600">${esc(m.name)}</p>`:''}
+    <p class="full small" style="margin:0">${loginUsers[m.id]?`Dein Benutzername: <b>${esc(loginUsers[m.id])}</b>. Hier kannst du ein neues Passwort festlegen.`:'Lege einmalig Benutzername und Passwort fest.'}</p>
+    <label>Benutzername<input data-lu value="${esc(loginUsers[m.id]||'')}" autocomplete="username" autocapitalize="none" maxlength="30" required></label>
+    <label>Passwort (mind. 10 Zeichen)<input data-lp type="password" autocomplete="new-password" minlength="10" required></label>
+    <label class="full"><button class="pri" type="submit">${loginUsers[m.id]?'Passwort ändern':'Zugang anlegen'}</button></label>
+    ${loginUsers[m.id]?`<p class="full" style="margin:0"><button type="button" class="ghost del" data-rmlogin="${esc(m.id)}">Verwaltungs-Zugang löschen</button></p>`:''}
+  </form>`).join('');
   $('#sec-inv').hidden=!has('einladen');$('#sec-teams').hidden=!has('verwaltung');$('#sec-ev').hidden=!has('termine');$('#sec-mem').hidden=!has('verwaltung');
   $('#sec-link').hidden=!own.length;$('#r2-child-wrap').hidden=!own.length;
   $('#l-parent-wrap').hidden=own.length<2;
@@ -177,8 +196,9 @@ document.addEventListener('click',async ev=>{
   else if(b.dataset.delinv)act({action:'deleteInvite',code:b.dataset.delinv},'Code gelöscht');
   else if(b.dataset.copyinv)copy(fmtCode(b.dataset.copyinv));
   else if(b.id==='copy-inv')copy(invites.map(i=>fmtCode(i.code)).join('\n'));
-  else if(b.id==='vs-off'){vs='';ls.set('rhf-vs','');admin=false;setView('list');refresh()}
-  else if(b.id==='logout')confirmBtn(b,()=>{tokens=[];saveTokens();vs='';me='';ls.set('rhf-vs','');ls.set('rhf-me','');tokMap={};setView('list');showGate();setGate('reg')},'Abmelden? Ohne Zugangscode kommst du nicht zurück.');
+  else if(b.id==='adm-logout'){try{await api({action:'adminLogout'})}catch(e){}sess=vs='';ss.set('rhf-sess','');ss.set('rhf-vs','');showGate();setGate('adm');toast('Abgemeldet')}
+  else if(b.dataset.rmlogin)confirmBtn(b,()=>act({action:'removeLogin',memberId:b.dataset.rmlogin},'Verwaltungs-Zugang gelöscht'),'Wirklich löschen?');
+  else if(b.id==='logout')confirmBtn(b,()=>{tokens=[];saveTokens();me='';ls.set('rhf-vs','');ls.set('rhf-me','');tokMap={};setView('list');showGate();setGate('reg')},'Abmelden? Ohne Zugangscode kommst du nicht zurück.');
 });
 document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.matches('[data-cm]')){ev.preventDefault();ev.target.parentElement.querySelector('[data-savecm]').click()}});
 document.addEventListener('change',ev=>{if(ev.target.id==='me'){me=ev.target.value;ls.set('rhf-me',me);render()}});
@@ -190,8 +210,11 @@ document.addEventListener('submit',async ev=>{
   else if(f.id==='f-link'){$('#l-err').textContent='';try{await api({action:'linkChild',parentId:$('#l-parent').value||myIds[0],childToken:$('#l-code').value.trim()});f.reset();toast('Kind verknüpft');refresh()}catch(e){$('#l-err').textContent=e.msg}}
   else if(f.id==='g-token'){const t=$('#t-code').value.trim().toLowerCase();$('#t-err').textContent='';
     try{const j=await api(null,{tokens:[t],vs:''});if(!(j.me||[]).length)throw{msg:'Code unbekannt.'};if(!tokens.includes(t))tokens.push(t);saveTokens();refresh()}catch(e){$('#t-err').textContent=e.status===401?'Diesen Zugangscode gibt es nicht.':e.msg}}
-  else if(f.id==='g-vs'||f.id==='f-vs'){const v=(f.id==='g-vs'?$('#g-vscode'):$('#vs')).value,err=f.id==='g-vs'?$('#gv-err'):$('#vs-err');err.textContent='';
-    try{await api({action:'checkAdmin'},{vs:v});vs=v;ls.set('rhf-vs',vs);f.reset();await refresh();setView('adm');toast('Vorstandsbereich freigeschaltet')}catch(e){err.textContent=e.msg}}
+  else if(f.id==='g-vs'){const v=$('#g-vscode').value,err=$('#gv-err');err.textContent='';
+    try{await api({action:'checkAdmin'},{vs:v,sess:''});vs=v;ss.set('rhf-vs',vs);f.reset();await refresh();toast('Notfallzugang aktiv')}catch(e){err.textContent=e.msg}}
+  else if(f.id==='g-adm'){const err=$('#a-err');err.textContent='';
+    try{const j=await api({action:'adminLogin',user:$('#a-user').value,password:$('#a-pw').value},{sess:'',vs:''});sess=j.session;ss.set('rhf-sess',sess);f.reset();await refresh();toast('Willkommen, '+j.name)}catch(e){err.textContent=e.msg}}
+  else if(f.hasAttribute('data-login')){act({action:'setLogin',memberId:f.dataset.login,user:f.querySelector('[data-lu]').value.trim(),password:f.querySelector('[data-lp]').value},'Verwaltungs-Zugang gespeichert')}
   else if(f.hasAttribute('data-upd')){const id=f.closest('[data-mid]').dataset.mid;act({action:'updateMe',memberId:id,name:f.querySelector('[data-n]').value.trim(),teams:tPicked(f),player:f.querySelector('[data-pl]').checked},'Profil gespeichert')}
   else if(f.id==='f-team'){const r=await act({action:'addTeam',name:$('#t-name').value.trim()},'Mannschaft angelegt');if(r)$('#t-name').value=''}
   else if(f.id==='f-inv'){const j=await act({action:'createInvites',count:+$('#i-n').value,note:$('#i-note').value.trim()});if(j)toast(j.codes.length+(j.codes.length>1?' Codes erzeugt':' Code erzeugt'))}

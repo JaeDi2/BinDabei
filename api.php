@@ -16,7 +16,7 @@ const STORE = __DIR__ . '/daten/speicher.php';
 const LOCK  = __DIR__ . '/daten/speicher.lock';
 const GUARD = "<?php exit; ?>\n";
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const APP_VERSION = '4.1';   // Programmversion (für automatisches Neuladen der Seite)
+const APP_VERSION = '4.2';   // Programmversion (für automatisches Neuladen der Seite)
 const SCHEMA = 4;          // Datenformat-Version; ältere Daten werden beim Update automatisch umgewandelt
 
 function out($data, int $status = 200): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
@@ -31,11 +31,11 @@ function newInvite(): string { $c = ''; for ($i = 0; $i < 8; $i++) $c .= ALPHA[r
 function slow(): void { usleep(900000); }
 
 function load(): array {
-  $empty = ['schema' => SCHEMA, 'teams' => [], 'events' => [], 'members' => [], 'answers' => [], 'invites' => []];
+  $empty = ['schema' => SCHEMA, 'sessions' => [], 'loginFails' => [], 'teams' => [], 'events' => [], 'members' => [], 'answers' => [], 'invites' => []];
   if (!is_file(STORE)) return $empty;
   $json = json_decode(substr((string)file_get_contents(STORE), strlen(GUARD)), true);
   if (!is_array($json)) fail('Die Datendatei ist beschädigt. Bitte eine Sicherung aus dem Ordner "daten" zurückspielen.', 500);
-  $json += ['schema' => 1, 'teams' => [], 'events' => [], 'members' => [], 'answers' => [], 'invites' => []];
+  $json += ['schema' => 1, 'sessions' => [], 'loginFails' => [], 'teams' => [], 'events' => [], 'members' => [], 'answers' => [], 'invites' => []];
   return $json;
 }
 
@@ -92,6 +92,8 @@ function save(array $s): void {
 function prune(array &$s, int $keepDays): void {
   $now = time();
   foreach ($s['invites'] as $k => $i) if (($i['expires'] ?? 0) < $now) unset($s['invites'][$k]);
+  foreach ($s['sessions'] as $k => $x) if (($x['expires'] ?? 0) < $now) unset($s['sessions'][$k]);
+  foreach ($s['loginFails'] as $k => $x) if (($x['until'] ?? 0) < $now && ($x['at'] ?? 0) < $now - 3600) unset($s['loginFails'][$k]);
   if ($keepDays <= 0) return;
   $cut = date('Y-m-d', $now - $keepDays * 86400);
   foreach ($s['events'] as $id => $e) if ($e['date'] < $cut) {
@@ -101,7 +103,8 @@ function prune(array &$s, int $keepDays): void {
 }
 function publicMembers(array $s): array {
   return array_values(array_map(fn($m) => ['id' => $m['id'], 'name' => $m['name'], 'teams' => $m['teams'] ?? [],
-    'roles' => $m['roles'] ?? [], 'player' => $m['player'] ?? true, 'guardians' => $m['guardians'] ?? []], $s['members']));
+    'roles' => $m['roles'] ?? [], 'player' => $m['player'] ?? true, 'guardians' => $m['guardians'] ?? [],
+    'hasLogin' => isset($m['login'])], $s['members']));
 }
 
 if (strlen((string)$VORSTANDSCODE) < 8 || $VORSTANDSCODE === 'bitte-aendern') fail('Bitte zuerst in config.php einen eigenen Vorstandscode eintragen (mind. 8 Zeichen).', 503);
@@ -115,6 +118,10 @@ if (($_GET['action'] ?? '') === 'teams') out(['teams' => sortedTeams(load()), 'v
 $tokens = array_slice(array_values(array_filter(array_map('trim', explode(',', (string)($_SERVER['HTTP_X_ZUGANG'] ?? ''))), fn($t) => preg_match('/^[a-f0-9]{32}$/', $t) === 1)), 0, 10);
 $vs = (string)($_SERVER['HTTP_X_VORSTANDSCODE'] ?? '');
 $isAdmin = $vs !== '' && hash_equals((string)$VORSTANDSCODE, $vs);
+// Sitzung der Verwaltungs-Anmeldung (admin.html): Benutzername + Passwort eines Mitglieds mit Rolle.
+$sess = (string)($_SERVER['HTTP_X_SITZUNG'] ?? '');
+if (preg_match('/^[a-f0-9]{64}$/', $sess) !== 1) $sess = '';
+const SESSION_HOURS = 12;
 if ($vs !== '' && !$isAdmin) slow();
 
 // Liefert zu jedem gesendeten Zugang die Mitglieds-ID (oder null), in derselben Reihenfolge.
@@ -122,10 +129,21 @@ function mineMap(array $s, array $tokens): array {
   $byHash = []; foreach ($s['members'] as $m) $byHash[$m['tokenHash']] = $m['id'];
   return array_map(fn($t) => $byHash[th($t)] ?? null, $tokens);
 }
-function mine(array $s, array $tokens): array { return array_values(array_filter(mineMap($s, $tokens))); }
+// Mitglied der gültigen Verwaltungs-Sitzung (admin-Anmeldung), solange es noch eine Rolle hat.
+function sessIds(array $s): array {
+  global $sess;
+  if ($sess !== '' && ($x = $s['sessions'][th($sess)] ?? null) && ($x['expires'] ?? 0) > time()
+      && isset($s['members'][$x['memberId']]) && ($s['members'][$x['memberId']]['roles'] ?? [])) return [$x['memberId']];
+  return [];
+}
+function mine(array $s, array $tokens): array {
+  return array_values(array_unique(array_merge(array_values(array_filter(mineMap($s, $tokens))), sessIds($s))));
+}
+function loginName($v): string { return mb_strtolower(trim(is_string($v) ? $v : '')); }
 
 // ---- Rollen und Rechte ----
-// Rollen vergibt der Vorstand. Der Vorstandscode aus config.php hat immer alle Rechte (Notfallzugang).
+// Rollen vergibt der Vorstand. Verwaltungsrechte gibt es nur über die Verwaltungs-Anmeldung (Benutzername + Passwort)
+// oder den Vorstandscode aus config.php (Notfallzugang), nicht über den normalen Mitglieder-Zugang.
 const ROLES = ['vorstand', 'trainer', 'material'];
 const PERMS = [
   'verwaltung' => ['vorstand'],             // Mitglieder, Rollen, Mannschaften
@@ -136,7 +154,7 @@ const PERMS = [
 function perms(array $s, array $me, bool $isAdmin): array {
   if ($isAdmin) return array_keys(PERMS);
   $roles = [];
-  foreach ($me as $id) foreach ($s['members'][$id]['roles'] ?? [] as $r) $roles[$r] = true;
+  foreach (sessIds($s) as $id) foreach ($s['members'][$id]['roles'] ?? [] as $r) $roles[$r] = true;
   return array_values(array_filter(array_keys(PERMS), fn($p) => (bool)array_intersect(PERMS[$p], array_keys($roles))));
 }
 // Für wen darf man handeln? Für die eigenen Profile und für verknüpfte Kinder.
@@ -147,6 +165,7 @@ function actable(array $s, array $me): array {
 }
 function removeMember(array &$s, string $id): void {
   unset($s['members'][$id]);
+  foreach ($s['sessions'] as $k => $x) if ($x['memberId'] === $id) unset($s['sessions'][$k]);
   foreach ($s['answers'] as $k => $a) if ($a['memberId'] === $id) unset($s['answers'][$k]);
   foreach ($s['members'] as $k => $m) $s['members'][$k]['guardians'] = array_values(array_diff($m['guardians'] ?? [], [$id]));
   // Inventar (inventory-api.php) behalten, aber keine verwaiste Zuordnung zu gelöschten Mitgliedern hinterlassen.
@@ -160,7 +179,11 @@ if ($method === 'GET') {
   $perms = perms($s, $me, $isAdmin);
   $res = ['version' => APP_VERSION, 'teams' => sortedTeams($s), 'events' => array_values($s['events']), 'members' => publicMembers($s),
     'answers' => array_values($s['answers']), 'me' => $me, 'meMap' => mineMap($s, $tokens), 'actAs' => actable($s, $me),
-    'perms' => $perms, 'admin' => $isAdmin, 'roles' => ROLES, 'club' => $VEREINSNAME];
+    'perms' => $perms, 'admin' => $isAdmin, 'roles' => ROLES, 'club' => $VEREINSNAME, 'loginUsers' => (object)[]];
+  // Eigene Benutzernamen (nur für Profile, deren Zugang auf diesem Gerät liegt), damit "Mein Profil" sie anzeigen kann.
+  $lu = []; foreach (array_filter(mineMap($s, $tokens)) as $id) if (isset($s['members'][$id]['login'])) $lu[$id] = $s['members'][$id]['login']['user'];
+  if ($lu) $res['loginUsers'] = $lu;
+  if ($sess !== '' && ($x = $s['sessions'][th($sess)] ?? null) && in_array($x['memberId'], $me, true)) $res['sessionMember'] = $x['memberId'];
   if (in_array('einladen', $perms, true)) { $inv = array_values($s['invites']); usort($inv, fn($a, $b) => $b['created'] <=> $a['created']); $res['invites'] = $inv; }
   out($res);
 }
@@ -214,10 +237,50 @@ switch ($action) {
     $id = $in['memberId'] ?? ($in['id'] ?? null); if (!validId($id)) fail('Ungültige Kennung.');
     removeMember($s, $id);
     break;
+  case 'setLogin':
+    // Mitglied mit Rolle legt sich Benutzername und Passwort für die Verwaltungs-Anmeldung fest (nur über den eigenen Zugang).
+    $id = $in['memberId'] ?? null;
+    if (!validId($id) || !in_array($id, mine($s, $tokens), true) || !in_array($id, array_values(array_filter(mineMap($s, $tokens))), true)) fail('Nicht erlaubt.', 403);
+    if (!($s['members'][$id]['roles'] ?? [])) fail('Nur Mitglieder mit einer Rolle (Vorstand, Trainer, Material) brauchen einen Verwaltungs-Zugang.');
+    $user = loginName($in['user'] ?? '');
+    if (preg_match('/^[a-z0-9._-]{3,30}$/', $user) !== 1) fail('Benutzername: 3 bis 30 Zeichen, nur Buchstaben a-z, Ziffern, Punkt, Strich.');
+    foreach ($s['members'] as $m) if ($m['id'] !== $id && ($m['login']['user'] ?? '') === $user) fail('Dieser Benutzername ist schon vergeben.');
+    $pw = (string)($in['password'] ?? '');
+    if (mb_strlen($pw) < 10) fail('Das Passwort braucht mindestens 10 Zeichen.');
+    $s['members'][$id]['login'] = ['user' => $user, 'hash' => password_hash($pw, PASSWORD_DEFAULT), 'set' => time()];
+    foreach ($s['sessions'] as $k => $x) if ($x['memberId'] === $id) unset($s['sessions'][$k]); // alte Sitzungen beenden
+    break;
+  case 'removeLogin':
+    $id = $in['memberId'] ?? null;
+    if (!validId($id) || !isset($s['members'][$id])) fail('Ungültige Kennung.');
+    if (!in_array($id, $me, true) && !in_array('verwaltung', $perms, true)) fail('Nicht erlaubt.', 403);
+    unset($s['members'][$id]['login']);
+    foreach ($s['sessions'] as $k => $x) if ($x['memberId'] === $id) unset($s['sessions'][$k]);
+    break;
+  case 'adminLogin':
+    $user = loginName($in['user'] ?? ''); $pw = (string)($in['password'] ?? '');
+    $f = $s['loginFails'][$user] ?? ['n' => 0, 'until' => 0, 'at' => 0];
+    if ($user !== '' && ($f['until'] ?? 0) > time()) { save($s); fail('Zu viele Fehlversuche. Bitte in ' . ceil(($f['until'] - time()) / 60) . ' Minuten erneut versuchen.', 429); }
+    $hit = null;
+    foreach ($s['members'] as $m) if ($user !== '' && ($m['login']['user'] ?? '') === $user) $hit = $m;
+    $okPw = $hit && password_verify($pw, $hit['login']['hash']);
+    if (!$okPw || !($hit['roles'] ?? [])) {
+      if ($user !== '') { $f['n'] = ($f['n'] ?? 0) + 1; $f['at'] = time(); if ($f['n'] >= 5) { $f['until'] = time() + 15 * 60; $f['n'] = 0; } $s['loginFails'][$user] = $f; save($s); }
+      slow(); fail($okPw ? 'Du hast keine Verwaltungsrolle mehr.' : 'Benutzername oder Passwort stimmt nicht.', 403);
+    }
+    unset($s['loginFails'][$user]);
+    $tok = bin2hex(random_bytes(32));
+    $s['sessions'][th($tok)] = ['memberId' => $hit['id'], 'expires' => time() + SESSION_HOURS * 3600];
+    $result = ['ok' => true, 'session' => $tok, 'name' => $hit['name']];
+    break;
+  case 'adminLogout':
+    if ($sess !== '') unset($s['sessions'][th($sess)]);
+    break;
   case 'setRoles':
     $id = $in['memberId'] ?? null; if (!validId($id) || !isset($s['members'][$id])) fail('Dieses Mitglied gibt es nicht mehr.');
     $roles = is_array($in['roles'] ?? null) ? array_values(array_intersect(ROLES, $in['roles'])) : [];
     $s['members'][$id]['roles'] = $roles;
+    if (!$roles) foreach ($s['sessions'] as $k => $x) if ($x['memberId'] === $id) unset($s['sessions'][$k]);
     break;
   case 'linkChild':
     // Ein Elternteil verknüpft ein bereits angemeldetes Kind über dessen persönlichen Zugangscode.
