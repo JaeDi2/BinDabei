@@ -247,6 +247,14 @@ header:has(nav[hidden]) .top{padding-bottom:20px}
       </form>
     </section>
     <section class="adm">
+      <details id="inv-imp"><summary style="cursor:pointer;font-weight:600">Liste importieren (CSV)</summary>
+        <p class="small">Für die erste Erfassung: CSV-Datei mit den Spalten Inventarnummer; Kategorie; Bezeichnung; Größe; Zustand; Standort; Notiz (Trennzeichen Semikolon oder Komma, erste Zeile = Überschriften). Vorhandene Nummern werden übersprungen. Zuordnungen zu Kindern macht ihr danach einzeln.</p>
+        <input type="file" id="imp-file" accept=".csv,text/csv,text/plain">
+        <p class="small" id="imp-info"></p>
+        <div class="btns"><button class="pri" id="imp-go" hidden>Importieren</button></div>
+      </details>
+    </section>
+    <section class="adm">
       <h2>Freie Größen</h2>
       <p class="small">Nicht zugeordnet und nicht defekt. Antippen zeigt die passenden Gegenstände.</p>
       <div id="inv-free"></div>

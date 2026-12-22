@@ -101,10 +101,29 @@ if ($method !== 'POST') errorReply('Methode nicht erlaubt.', 405);
 $input = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($input)) errorReply('Ungültige JSON-Anfrage.');
 $action = $input['action'] ?? '';
-if (!in_array($action, ['create', 'update', 'retire', 'restore'], true)) errorReply('Unbekannte Aktion.');
+if (!in_array($action, ['create', 'update', 'retire', 'restore', 'import'], true)) errorReply('Unbekannte Aktion.');
 $lock = fopen(INVENTORY_LOCK, 'c');
 if (!$lock || !flock($lock, LOCK_EX)) errorReply('Datenspeicher belegt.', 503);
 $state = readStore();
+if ($action === 'import') {
+    // Liste (z. B. aus CSV) in einem Schritt übernehmen. Vorhandene Inventarnummern werden übersprungen, nichts wird überschrieben.
+    $rows = is_array($input['items'] ?? null) ? array_slice($input['items'], 0, 500) : [];
+    $created = 0; $skipped = []; $errors = [];
+    foreach ($rows as $n => $row) {
+        if (!is_array($row)) continue;
+        $nr = mb_strtolower(cleanText($row['inventoryNumber'] ?? '', 40));
+        $dup = false; foreach ($state['inventory'] as $o) if (mb_strtolower($o['inventoryNumber'] ?? '') === $nr) $dup = true;
+        if ($dup) { $skipped[] = cleanText($row['inventoryNumber'] ?? '', 40); continue; }
+        unset($row['assignedMemberId']); // Zuordnungen nur einzeln in der App
+        $name = cleanText($row['name'] ?? '', 100); $cond = $row['condition'] ?? 'gut';
+        if ($nr === '' || $name === '' || !in_array($cond, ['neu', 'gut', 'gebraucht', 'defekt'], true)) { $errors[] = 'Zeile ' . ($n + 1); continue; }
+        $item = normalizeItem($row, $state);
+        $state['inventory'][$item['id']] = $item; $created++;
+    }
+    try { writeStore($state); } catch (JsonException $e) { errorReply('Inventardaten konnten nicht kodiert werden.', 500); }
+    flock($lock, LOCK_UN); fclose($lock);
+    reply(['ok' => true, 'created' => $created, 'skipped' => $skipped, 'errors' => $errors]);
+}
 if ($action === 'create') {
     $item = normalizeItem($input, $state);
     $state['inventory'][$item['id']] = $item;

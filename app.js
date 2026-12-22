@@ -200,6 +200,8 @@ document.addEventListener('click',async ev=>{
   else if(b.dataset.delinv)act({action:'deleteInvite',code:b.dataset.delinv},'Code gelöscht');
   else if(b.dataset.copyinv)copy(fmtCode(b.dataset.copyinv));
   else if(b.id==='copy-inv')copy(invites.map(i=>fmtCode(i.code)).join('\n'));
+  else if(b.id==='imp-go'&&impRows.length){const j=await (async()=>{try{return await api({action:'import',items:impRows},{url:'inventory-api.php'})}catch(e){toast(e.msg);return null}})();
+    if(j){toast(j.created+' Gegenstände importiert');$('#imp-info').textContent=`${j.created} importiert`+(j.skipped.length?`, ${j.skipped.length} übersprungen (Nummer schon vorhanden: ${j.skipped.slice(0,10).join(', ')}${j.skipped.length>10?' …':''})`:'')+(j.errors.length?`, fehlerhaft: ${j.errors.join(', ')}`:'')+'.';impRows=[];$('#imp-go').hidden=true;$('#imp-file').value='';loadInv()}}
   else if(b.id==='inv-new'){invEdit={};renderInv();$('#f-item').scrollIntoView({block:'start'})}
   else if(b.dataset.editinv){invEdit=invItems.find(i=>i.id===b.dataset.editinv)||null;renderInv();$('#f-item').scrollIntoView({block:'start'})}
   else if(b.id==='inv-cancel'){invEdit=null;renderInv()}
@@ -212,7 +214,7 @@ document.addEventListener('click',async ev=>{
   else if(b.id==='logout')confirmBtn(b,()=>{tokens=[];saveTokens();me='';ls.set('rhf-vs','');ls.set('rhf-me','');tokMap={};setView('list');showGate();setGate('reg')},'Abmelden? Ohne Zugangscode kommst du nicht zurück.');
 });
 document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.matches('[data-cm]')){ev.preventDefault();ev.target.parentElement.querySelector('[data-savecm]').click()}});
-document.addEventListener('change',ev=>{if(ev.target.dataset.invf){const k=ev.target.dataset.invf;invF[k]=ev.target.type==='checkbox'?ev.target.checked:ev.target.value;renderInv();return}if(ev.target.id==='me'){me=ev.target.value;ls.set('rhf-me',me);render()}});
+document.addEventListener('change',ev=>{if(ev.target.id==='imp-file'){readImport(ev.target.files[0]);return}if(ev.target.dataset.invf){const k=ev.target.dataset.invf;invF[k]=ev.target.type==='checkbox'?ev.target.checked:ev.target.value;renderInv();return}if(ev.target.id==='me'){me=ev.target.value;ls.set('rhf-me',me);render()}});
 document.addEventListener('submit',async ev=>{
   const f=ev.target;ev.preventDefault();
   if(f.id==='g-reg')register($('#r-code').value,$('#r-name').value.trim(),tPicked(f),$('#r-err'),{player:$('#r-player').checked});
@@ -248,6 +250,28 @@ refresh();
 setInterval(()=>{if(loaded&&!document.hidden&&!busy&&!document.activeElement?.matches('input,select'))refresh()},30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&loaded)refresh()});
 
+let impRows=[];
+function parseCsv(text){
+  text=text.replace(/^\uFEFF/,'');const first=text.split(/\r?\n/)[0]||'';const d=(first.match(/;/g)||[]).length>=(first.match(/,/g)||[]).length?';':',';
+  const rows=[];let row=[],cur='',q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}
+    else if(c==='"')q=true;else if(c===d){row.push(cur);cur=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cur);rows.push(row);row=[];cur=''}else cur+=c}
+  if(cur||row.length){row.push(cur);rows.push(row)}
+  return rows.filter(r=>r.some(x=>x.trim()));
+}
+function readImport(file){
+  impRows=[];$('#imp-go').hidden=true;if(!file)return;
+  const fr=new FileReader();fr.onload=()=>{const rows=parseCsv(String(fr.result));const head=(rows.shift()||[]).map(h=>h.trim().toLowerCase());
+    const col=(...n)=>head.findIndex(h=>n.some(x=>h.startsWith(x)));
+    const c={nr:col('inventarn','nummer','nr'),cat:col('kategor'),name:col('bezeich','name','modell'),size:col('größe','groesse','gr'),cond:col('zustand'),loc:col('standort','lagerort','ort'),notes:col('notiz','bemerk')};
+    if(c.nr<0||c.name<0){$('#imp-info').textContent='Spalten Inventarnummer und Bezeichnung nicht gefunden.';return}
+    const g=(r,k)=>c[k]>=0?String(r[c[k]]||'').trim():'';
+    impRows=rows.map(r=>({inventoryNumber:g(r,'nr'),category:g(r,'cat')||'Rollschuhe',name:g(r,'name'),size:g(r,'size'),condition:(g(r,'cond')||'gut').toLowerCase(),location:g(r,'loc')||'Turnhalle',notes:g(r,'notes')})).filter(r=>r.inventoryNumber);
+    const known=new Set(invItems.map(i=>String(i.inventoryNumber).toLowerCase())),dup=impRows.filter(r=>known.has(r.inventoryNumber.toLowerCase())).length;
+    $('#imp-info').textContent=`${impRows.length} Zeilen gelesen`+(dup?`, davon ${dup} schon vorhanden (werden übersprungen)`:'')+'.';$('#imp-go').hidden=!impRows.length};
+  fr.readAsText(file,'utf-8');
+}
 // ---- Material (Inventar) ----
 const COND=['neu','gut','gebraucht','defekt'];
 async function loadInv(){try{const j=await api(null,{url:'inventory-api.php'});invItems=j.inventory||[];renderInv()}catch(e){$('#inv-list').innerHTML=`<li><small>${esc(e.msg)}</small></li>`}}
