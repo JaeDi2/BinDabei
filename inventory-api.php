@@ -1,7 +1,7 @@
 <?php
 /** BinDabei inventory API, first implementation slice of issue #1.
  * Uses the existing data file and lock. No changes to existing API required.
- * Initially restricted to the board code until material-manager roles exist.
+ * Access: board code or a member token whose roles include 'vorstand' or 'material'.
  */
 declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
@@ -24,12 +24,10 @@ if (!is_file($config)) errorReply('Konfiguration fehlt.', 503);
 require $config;
 $secret = (string)($VORSTANDSCODE ?? '');
 if (strlen($secret) < 8 || $secret === 'bitte-aendern') errorReply('Vorstandscode nicht konfiguriert.', 503);
-$provided = (string)($_SERVER['HTTP_X_VORSTANDSCODE'] ?? '');
-if ($provided === '' || !hash_equals($secret, $provided)) errorReply('Nicht berechtigt.', 403);
-
 const INVENTORY_STORE = __DIR__ . '/daten/speicher.php';
 const INVENTORY_LOCK = __DIR__ . '/daten/speicher.lock';
 const INVENTORY_GUARD = "<?php exit; ?>\n";
+const INVENTORY_ROLES = ['vorstand', 'material']; // Rollen aus api.php, die das Inventar verwalten dürfen
 
 function readStore(): array {
     if (!is_file(INVENTORY_STORE)) errorReply('Datenspeicher noch nicht eingerichtet.', 503);
@@ -76,6 +74,22 @@ function normalizeItem(array $input, array $state, ?array $existing = null): arr
         'retired' => $existing['retired'] ?? false,
     ];
 }
+
+// Zugriff: Vorstandscode (Notfallzugang) oder persönlicher Zugang eines Mitglieds mit Rolle Vorstand oder Material.
+function inventoryAllowed(string $secret): bool {
+    $provided = (string)($_SERVER['HTTP_X_VORSTANDSCODE'] ?? '');
+    if ($provided !== '' && hash_equals($secret, $provided)) return true;
+    $tokens = array_filter(array_map('trim', explode(',', (string)($_SERVER['HTTP_X_ZUGANG'] ?? ''))), fn($t) => preg_match('/^[a-f0-9]{32}$/D', $t) === 1);
+    if (!$tokens || !is_file(INVENTORY_STORE)) return false;
+    $state = json_decode(substr((string)file_get_contents(INVENTORY_STORE), strlen(INVENTORY_GUARD)), true);
+    if (!is_array($state)) return false;
+    $hashes = array_map(fn($t) => hash('sha256', 'rhf|' . $t), array_slice(array_values($tokens), 0, 10));
+    foreach ($state['members'] ?? [] as $m) {
+        if (in_array($m['tokenHash'] ?? '', $hashes, true) && array_intersect($m['roles'] ?? [], INVENTORY_ROLES)) return true;
+    }
+    return false;
+}
+if (!inventoryAllowed($secret)) { usleep(800000); errorReply('Nicht berechtigt.', 403); }
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($method === 'GET') {
