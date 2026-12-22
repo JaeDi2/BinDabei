@@ -148,6 +148,8 @@ function removeMember(array &$s, string $id): void {
   unset($s['members'][$id]);
   foreach ($s['answers'] as $k => $a) if ($a['memberId'] === $id) unset($s['answers'][$k]);
   foreach ($s['members'] as $k => $m) $s['members'][$k]['guardians'] = array_values(array_diff($m['guardians'] ?? [], [$id]));
+  // Inventar (inventory-api.php) behalten, aber keine verwaiste Zuordnung zu gelöschten Mitgliedern hinterlassen.
+  foreach ($s['inventory'] ?? [] as $k => $it) if (($it['assignedMemberId'] ?? null) === $id) $s['inventory'][$k]['assignedMemberId'] = null;
 }
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
