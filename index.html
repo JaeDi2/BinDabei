@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Teamkabine</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#0d3b78">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%230d3b78%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%226%22 fill=%22%23ffc928%22/%3E%3C/svg%3E">
+<meta name="theme-color" content="#9b0103">
+<link rel="icon" type="image/png" href="bilder/favicon.png">
+<link rel="apple-touch-icon" href="bilder/apple-touch-icon.png">
 <style>
 /* VOICE: kurz, freundlich, Vereinsheim-Ton; man soll in 3 Sekunden zu- oder absagen.
    IDEA: der Aushang an der Hallentür – eine Spalte Termine, jeder mit Datumsblock wie eine Anzeigetafel.
@@ -16,8 +17,8 @@
 @font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(schrift/barlow-condensed-latin-700-normal.woff2) format("woff2")}
 @font-face{font-family:Inter;font-weight:400 500;font-display:swap;src:url(schrift/inter-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(schrift/inter-latin-600-normal.woff2) format("woff2")}
-:root{color-scheme:light dark;--bg:#f4f6fa;--card:#fff;--ink:#0e1726;--mute:#5a6578;--line:#dfe4ee;--blue:#0d3b78;--blue2:#e6eefb;--acc:#ffc928;--yes:#18864b;--no:#c4322b;--may:#b7791f;--warn:#fff4d6}
-@media(prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#131c2e;--ink:#e9eef7;--mute:#9aa6ba;--line:#26324a;--blue2:#18294a;--yes:#2fae6a;--no:#e2554d;--may:#d39a3a;--warn:#3a2e0c}}
+:root{color-scheme:light dark;--bg:#f4f6fa;--card:#fff;--ink:#0e1726;--mute:#5a6578;--line:#dfe4ee;--blue:#9b0103;--blue2:#fbeae8;--acc:#fdbd1d;--yes:#18864b;--no:#c4322b;--may:#b7791f;--warn:#fff4d6}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#131c2e;--ink:#e9eef7;--mute:#9aa6ba;--line:#26324a;--blue2:#3a1716;--yes:#2fae6a;--no:#e2554d;--may:#d39a3a;--warn:#3a2e0c}}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -25,12 +26,13 @@ h1,h2,h3,.big{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;li
 header{background:var(--blue);color:#fff;padding:22px max(5vw,16px) 0}
 .wrap{max-width:760px;margin:0 auto}
 .top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between}
-h1{font-size:clamp(32px,6vw,46px);text-wrap:balance}
-h1 small{display:block;font:500 15px/1.4 Inter,sans-serif;color:#c8d6ee;margin-top:6px}
-.me{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#c8d6ee}
+.top .logo{width:64px;height:auto;flex:none;align-self:flex-start;margin:4px 0 0}
+h1{flex:1;font-size:clamp(32px,6vw,46px);text-wrap:balance}
+h1 small{display:block;font:500 15px/1.4 Inter,sans-serif;color:#f6d3cf;margin-top:6px}
+.me{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#f6d3cf}
 .me select{background:#fff;color:#0e1726;border:0;border-radius:10px;padding:10px 12px;font:600 16px Inter,sans-serif;min-height:44px;max-width:260px}
 nav{display:flex;gap:4px;margin-top:20px}
-nav button{background:none;border:0;color:#c8d6ee;font:600 16px Inter,sans-serif;padding:12px 16px;border-radius:12px 12px 0 0;cursor:pointer;min-height:44px}
+nav button{background:none;border:0;color:#f6d3cf;font:600 16px Inter,sans-serif;padding:12px 16px;border-radius:12px 12px 0 0;cursor:pointer;min-height:44px}
 nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
 main{padding:20px max(5vw,16px) 48px}
 .note{background:var(--blue2);border-radius:12px;padding:12px 14px;font-size:14px;margin-bottom:16px}
@@ -43,7 +45,7 @@ main{padding:20px max(5vw,16px) 48px}
 .ev.past{opacity:.6}
 .date{background:var(--blue);color:#fff;border-radius:12px;text-align:center;padding:10px 4px;align-self:start}
 .date .d{font-size:36px;font-family:"Barlow Condensed",sans-serif;font-weight:700;line-height:1}
-.date .m,.date .w{font-size:13px;color:#c8d6ee;white-space:nowrap}
+.date .m,.date .w{font-size:13px;color:#f6d3cf;white-space:nowrap}
 .date .t{margin-top:6px;background:var(--acc);color:#0e1726;border-radius:6px;font-weight:600;font-size:14px;white-space:nowrap}
 .ev h3{font-size:26px}
 .tag{display:inline-block;font:600 12px Inter,sans-serif;padding:3px 8px;border-radius:6px;background:var(--blue2);margin-right:6px;vertical-align:middle}
@@ -126,7 +128,7 @@ header:has(nav[hidden]) .top{padding-bottom:20px}
 <body>
 <header><div class="wrap">
   <div class="top">
-    <h1>Teamkabine<small><span id="club">Rollhockey Falkensee</span> · Zu- und Absagen für Training und Spiele</small></h1>
+    <img class="logo" src="bilder/logo.png" alt="Logo SV Motor Falkensee" width="64" height="60"><h1>Teamkabine<small><span id="club">Rollhockey Falkensee</span> · Zu- und Absagen für Training und Spiele</small></h1>
     <div class="me" id="me-wrap" hidden></div>
   </div>
   <nav role="tablist" id="nav" hidden>
