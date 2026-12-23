@@ -16,8 +16,8 @@ const STORE = __DIR__ . '/daten/speicher.php';
 const LOCK  = __DIR__ . '/daten/speicher.lock';
 const GUARD = "<?php exit; ?>\n";
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const APP_VERSION = '4.4';   // Programmversion (für automatisches Neuladen der Seite)
-const SCHEMA = 4;          // Datenformat-Version; ältere Daten werden beim Update automatisch umgewandelt
+const APP_VERSION = '5.0';   // Programmversion (für automatisches Neuladen der Seite)
+const SCHEMA = 5;          // Datenformat-Version; ältere Daten werden beim Update automatisch umgewandelt
 
 function out($data, int $status = 200): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
 function fail(string $msg, int $status = 400): void { out(['fehler' => $msg], $status); }
@@ -31,11 +31,11 @@ function newInvite(): string { $c = ''; for ($i = 0; $i < 8; $i++) $c .= ALPHA[r
 function slow(): void { usleep(900000); }
 
 function load(): array {
-  $empty = ['schema' => SCHEMA, 'sessions' => [], 'loginFails' => [], 'teams' => [], 'events' => [], 'members' => [], 'answers' => [], 'invites' => []];
+  $empty = ['schema' => SCHEMA, 'sessions' => [], 'loginFails' => [], 'teams' => [], 'events' => [], 'members' => [], 'answers' => [], 'invites' => [], 'rides' => [], 'bring' => []];
   if (!is_file(STORE)) return $empty;
   $json = json_decode(substr((string)file_get_contents(STORE), strlen(GUARD)), true);
   if (!is_array($json)) fail('Die Datendatei ist beschädigt. Bitte eine Sicherung aus dem Ordner "daten" zurückspielen.', 500);
-  $json += ['schema' => 1, 'sessions' => [], 'loginFails' => [], 'teams' => [], 'events' => [], 'members' => [], 'answers' => [], 'invites' => []];
+  $json += ['schema' => 1, 'sessions' => [], 'loginFails' => [], 'teams' => [], 'events' => [], 'members' => [], 'answers' => [], 'invites' => [], 'rides' => [], 'bring' => []];
   return $json;
 }
 
@@ -63,6 +63,11 @@ function migrate(array $s): array {
       $s['members'][$id] += ['roles' => [], 'player' => true, 'guardians' => []];
     }
     $s['schema'] = 4;
+  }
+  if (($s['schema'] ?? 1) < 5) {
+    // v4 -> v5: Fahrgemeinschaften und Mitbringlisten je Termin (neue, leere Bereiche).
+    $s += ['rides' => [], 'bring' => []];
+    $s['schema'] = 5;
   }
   return $s;
 }
@@ -98,8 +103,13 @@ function prune(array &$s, int $keepDays): void {
   $cut = date('Y-m-d', $now - $keepDays * 86400);
   foreach ($s['events'] as $id => $e) if ($e['date'] < $cut) {
     unset($s['events'][$id]);
-    foreach ($s['answers'] as $k => $a) if ($a['eventId'] === $id) unset($s['answers'][$k]);
+    dropEventExtras($s, $id);
   }
+}
+function dropEventExtras(array &$s, string $id): void {
+  foreach ($s['answers'] as $k => $a) if ($a['eventId'] === $id) unset($s['answers'][$k]);
+  foreach ($s['rides'] as $k => $r) if ($r['eventId'] === $id) unset($s['rides'][$k]);
+  foreach ($s['bring'] as $k => $b) if ($b['eventId'] === $id) unset($s['bring'][$k]);
 }
 function publicMembers(array $s): array {
   return array_values(array_map(fn($m) => ['id' => $m['id'], 'name' => $m['name'], 'teams' => $m['teams'] ?? [],
@@ -167,6 +177,15 @@ function removeMember(array &$s, string $id): void {
   unset($s['members'][$id]);
   foreach ($s['sessions'] as $k => $x) if ($x['memberId'] === $id) unset($s['sessions'][$k]);
   foreach ($s['answers'] as $k => $a) if ($a['memberId'] === $id) unset($s['answers'][$k]);
+  foreach ($s['rides'] as $k => $r) {
+    if ($r['driverId'] === $id) { unset($s['rides'][$k]); continue; }
+    $s['rides'][$k]['riders'] = array_values(array_diff($r['riders'] ?? [], [$id]));
+  }
+  foreach ($s['bring'] as $k => $b) {
+    $s['bring'][$k]['takers'] = array_values(array_diff($b['takers'] ?? [], [$id]));
+    if (($b['by'] ?? null) === $id) $s['bring'][$k]['by'] = null;
+  }
+  foreach ($s['inventory'] ?? [] as $k => $it) if (($it['checkout']['memberId'] ?? null) === $id) $s['inventory'][$k]['checkout']['memberId'] = null;
   foreach ($s['members'] as $k => $m) $s['members'][$k]['guardians'] = array_values(array_diff($m['guardians'] ?? [], [$id]));
   // Inventar (inventory-api.php) behalten, aber keine verwaiste Zuordnung zu gelöschten Mitgliedern hinterlassen.
   foreach ($s['inventory'] ?? [] as $k => $it) if (($it['assignedMemberId'] ?? null) === $id) $s['inventory'][$k]['assignedMemberId'] = null;
@@ -178,7 +197,7 @@ if ($method === 'GET') {
   if (!$me && !$isAdmin) { if ($tokens) slow(); fail('Nicht angemeldet.', 401); }
   $perms = perms($s, $me, $isAdmin);
   $res = ['version' => APP_VERSION, 'teams' => sortedTeams($s), 'events' => array_values($s['events']), 'members' => publicMembers($s),
-    'answers' => array_values($s['answers']), 'me' => $me, 'meMap' => mineMap($s, $tokens), 'actAs' => actable($s, $me),
+    'answers' => array_values($s['answers']), 'rides' => array_values($s['rides']), 'bring' => array_values($s['bring']), 'me' => $me, 'meMap' => mineMap($s, $tokens), 'actAs' => actable($s, $me),
     'perms' => $perms, 'admin' => $isAdmin, 'roles' => ROLES, 'club' => $VEREINSNAME, 'loginUsers' => (object)[]];
   // Eigene Benutzernamen (nur für Profile, deren Zugang auf diesem Gerät liegt), damit "Mein Profil" sie anzeigen kann.
   $lu = []; foreach (array_filter(mineMap($s, $tokens)) as $id) if (isset($s['members'][$id]['login'])) $lu[$id] = $s['members'][$id]['login']['user'];
@@ -187,7 +206,7 @@ if ($method === 'GET') {
   // Material, das den eigenen Profilen oder den eigenen Kindern fest zugeordnet ist (für Eltern sichtbar).
   $acts = actable($s, $me); $mi = [];
   foreach ($s['inventory'] ?? [] as $it) if (empty($it['retired']) && in_array($it['assignedMemberId'] ?? null, $acts, true))
-    $mi[] = ['inventoryNumber' => $it['inventoryNumber'], 'category' => $it['category'] ?? '', 'name' => $it['name'], 'size' => $it['size'] ?? '',
+    $mi[] = ['id' => $it['id'], 'checkout' => $it['checkout'] ?? null, 'color' => $it['color'] ?? '', 'inventoryNumber' => $it['inventoryNumber'], 'category' => $it['category'] ?? '', 'name' => $it['name'], 'size' => $it['size'] ?? '',
       'condition' => $it['condition'] ?? '', 'location' => $it['location'] ?? '', 'assignedMemberId' => $it['assignedMemberId']];
   $res['myInventory'] = $mi;
   if (in_array('einladen', $perms, true)) { $inv = array_values($s['invites']); usort($inv, fn($a, $b) => $b['created'] <=> $a['created']); $res['invites'] = $inv; }
@@ -208,7 +227,7 @@ prune($s, (int)$AUFBEWAHRUNG_TAGE);
 $me = mine($s, $tokens);
 $perms = perms($s, $me, $isAdmin);
 $canAct = actable($s, $me);
-$need = ['addEvents' => 'termine', 'deleteEvent' => 'termine', 'createInvites' => 'einladen', 'deleteInvite' => 'einladen',
+$need = ['addEvents' => 'termine', 'deleteEvent' => 'termine', 'updateEvent' => 'termine', 'createInvites' => 'einladen', 'deleteInvite' => 'einladen',
   'deleteMember' => 'verwaltung', 'setRoles' => 'verwaltung', 'addTeam' => 'verwaltung', 'renameTeam' => 'verwaltung', 'deleteTeam' => 'verwaltung'];
 if (isset($need[$action]) && !in_array($need[$action], $perms, true)) { slow(); fail('Dafür fehlt dir die Berechtigung.', 403); }
 $result = ['ok' => true];
@@ -310,6 +329,7 @@ switch ($action) {
     $ev = $in['eventId'] ?? null; $m = $in['memberId'] ?? null;
     if (!validId($m) || !in_array($m, $canAct, true)) fail('Du kannst nur für dich selbst oder deine Kinder antworten.', 403);
     if (!validId($ev) || !isset($s['events'][$ev])) fail('Diesen Termin gibt es nicht mehr.');
+    if (!empty($s['events'][$ev]['cancelled'])) fail('Dieser Termin fällt aus.');
     $st = (string)($in['status'] ?? '');
     if (!in_array($st, ['ja', 'nein', 'vielleicht', ''], true)) fail('Ungültige Antwort.');
     $k = $ev . '_' . $m; $old = $s['answers'][$k] ?? ['status' => '', 'comment' => ''];
@@ -329,10 +349,19 @@ switch ($action) {
         'title' => str($e['title'] ?? '', 80), 'place' => str($e['place'] ?? '', 120), 'note' => str($e['note'] ?? '', 200)];
     }
     break;
+  case 'updateEvent':
+    $id = $in['id'] ?? null; if (!validId($id) || !isset($s['events'][$id])) fail('Diesen Termin gibt es nicht mehr.');
+    $e = $s['events'][$id];
+    if (array_key_exists('time', $in)) $e['time'] = preg_match('/^\d{2}:\d{2}$/', (string)$in['time']) ? $in['time'] : '';
+    if (array_key_exists('date', $in) && validDate($in['date'])) $e['date'] = $in['date'];
+    foreach (['title' => 80, 'place' => 120, 'note' => 200] as $k => $max) if (array_key_exists($k, $in)) $e[$k] = str($in[$k], $max);
+    if (array_key_exists('cancelled', $in)) $e['cancelled'] = (bool)$in['cancelled'];
+    $s['events'][$id] = $e;
+    break;
   case 'deleteEvent':
     $id = $in['id'] ?? null; if (!validId($id)) fail('Ungültige Kennung.');
     unset($s['events'][$id]);
-    foreach ($s['answers'] as $k => $a) if ($a['eventId'] === $id) unset($s['answers'][$k]);
+    dropEventExtras($s, $id);
     break;
   case 'createInvites':
     $n = (int)($in['count'] ?? 1); if ($n < 1 || $n > 50) fail('Bitte 1 bis 50 Codes.');
@@ -365,6 +394,78 @@ switch ($action) {
     break;
   case 'deleteInvite':
     unset($s['invites'][normInvite($in['code'] ?? '')]);
+    break;
+  // ---- Fahrgemeinschaften ----
+  case 'offerRide':
+    $ev = $in['eventId'] ?? null; $d = $in['driverId'] ?? null;
+    if (!validId($ev) || !isset($s['events'][$ev])) fail('Diesen Termin gibt es nicht mehr.');
+    if (!validId($d) || !in_array($d, $canAct, true)) fail('Nicht erlaubt.', 403);
+    $seats = (int)($in['seats'] ?? 0); if ($seats < 1 || $seats > 8) fail('Bitte 1 bis 8 freie Plätze angeben.');
+    if (count($s['rides']) > 2000) fail('Zu viele Fahrten gespeichert.');
+    $id = newId();
+    $s['rides'][$id] = ['id' => $id, 'eventId' => $ev, 'driverId' => $d, 'seats' => $seats, 'from' => str($in['from'] ?? '', 60),
+      'time' => preg_match('/^\d{2}:\d{2}$/', (string)($in['time'] ?? '')) ? $in['time'] : '', 'note' => str($in['note'] ?? '', 120), 'riders' => []];
+    break;
+  case 'joinRide': case 'leaveRide':
+    $r = $in['rideId'] ?? null; $m = $in['memberId'] ?? null;
+    if (!validId($r) || !isset($s['rides'][$r])) fail('Diese Fahrt gibt es nicht mehr.');
+    if (!validId($m) || !in_array($m, $canAct, true)) fail('Du kannst nur dich oder deine Kinder eintragen.', 403);
+    $riders = $s['rides'][$r]['riders'] ?? [];
+    if ($action === 'joinRide') {
+      if (in_array($m, $riders, true)) break;
+      if ($m === $s['rides'][$r]['driverId']) fail('Du fährst diese Fahrt selbst.');
+      if (count($riders) >= $s['rides'][$r]['seats']) fail('Diese Fahrt ist leider schon voll.');
+      foreach ($s['rides'] as $k => $x) if ($x['eventId'] === $s['rides'][$r]['eventId'] && $k !== $r) $s['rides'][$k]['riders'] = array_values(array_diff($x['riders'] ?? [], [$m]));
+      $riders[] = $m;
+    } else $riders = array_values(array_diff($riders, [$m]));
+    $s['rides'][$r]['riders'] = $riders;
+    break;
+  case 'deleteRide':
+    $r = $in['rideId'] ?? null; if (!validId($r) || !isset($s['rides'][$r])) break;
+    if (!in_array($s['rides'][$r]['driverId'], $canAct, true) && !in_array('termine', $perms, true)) fail('Nicht erlaubt.', 403);
+    unset($s['rides'][$r]);
+    break;
+  // ---- Bring- und Helferlisten: Einträge mit benötigter Anzahl, man trägt sich selbst ein und aus ----
+  case 'addBring':
+    $ev = $in['eventId'] ?? null; if (!validId($ev) || !isset($s['events'][$ev])) fail('Diesen Termin gibt es nicht mehr.');
+    if (!$me && !in_array('termine', $perms, true)) fail('Nicht erlaubt.', 403);
+    $text = str($in['text'] ?? '', 60); if ($text === '') fail('Bitte eintragen, was gebraucht wird.');
+    $kind = ($in['kind'] ?? '') === 'help' ? 'help' : 'bring';
+    $qty = max(1, min(20, (int)($in['qty'] ?? 1)));
+    $n = 0; foreach ($s['bring'] as $b) if ($b['eventId'] === $ev) $n++; if ($n >= 40) fail('Die Liste ist voll.');
+    $id = newId(); $s['bring'][$id] = ['id' => $id, 'eventId' => $ev, 'kind' => $kind, 'text' => $text, 'qty' => $qty, 'by' => $me[0] ?? null, 'takers' => []];
+    break;
+  case 'takeBring': case 'dropBring':
+    $b = $in['id'] ?? null; $m = $in['memberId'] ?? null;
+    if (!validId($b) || !isset($s['bring'][$b])) fail('Diesen Eintrag gibt es nicht mehr.');
+    if (!validId($m) || (!in_array($m, $canAct, true) && !($action === 'dropBring' && in_array('termine', $perms, true)))) fail('Du kannst nur dich oder deine Kinder eintragen.', 403);
+    $t = $s['bring'][$b]['takers'] ?? [];
+    if ($action === 'takeBring') {
+      if (in_array($m, $t, true)) break;
+      if (count($t) >= ($s['bring'][$b]['qty'] ?? 1)) fail('Hier sind schon genug eingetragen.');
+      $t[] = $m;
+    } else $t = array_values(array_diff($t, [$m]));
+    $s['bring'][$b]['takers'] = $t;
+    break;
+  case 'deleteBring':
+    $b = $in['id'] ?? null; if (!validId($b) || !isset($s['bring'][$b])) break;
+    if (!in_array($s['bring'][$b]['by'] ?? '', $me, true) && !in_array('termine', $perms, true)) fail('Nicht erlaubt.', 403);
+    unset($s['bring'][$b]);
+    break;
+  // ---- Material mitnehmen und zurückbringen (Eltern für ihre Kinder; Verwaltung über inventory-api.php) ----
+  case 'invCheckout': case 'invReturn':
+    $iid = $in['id'] ?? null; if (!validId($iid) || !isset($s['inventory'][$iid])) fail('Diesen Gegenstand gibt es nicht mehr.');
+    $it = $s['inventory'][$iid];
+    if (!in_array($it['assignedMemberId'] ?? null, $canAct, true)) fail('Nur für Material, das dir oder deinem Kind zugeordnet ist.', 403);
+    if ($action === 'invCheckout') {
+      if (!empty($it['checkout'])) fail('Dieses Material ist schon als mitgenommen eingetragen.');
+      $s['inventory'][$iid]['checkout'] = ['memberId' => $it['assignedMemberId'], 'name' => '', 'by' => $me[0] ?? null, 'at' => time(), 'from' => $it['location'] ?? 'Turnhalle'];
+      $s['inventory'][$iid]['location'] = 'mitgenommen';
+    } else {
+      if (empty($it['checkout'])) break;
+      $s['inventory'][$iid]['location'] = $it['checkout']['from'] ?? 'Turnhalle';
+      $s['inventory'][$iid]['checkout'] = null;
+    }
     break;
   default:
     fail('Unbekannte Aktion.');

@@ -76,6 +76,7 @@ function normalizeItem(array $input, array $state, ?array $existing = null): arr
         'location' => cleanText($input['location'] ?? ($existing['location'] ?? 'Turnhalle'), 40) ?: 'Turnhalle',
         'notes' => cleanText($input['notes'] ?? ($existing['notes'] ?? ''), 300),
         'retired' => $existing['retired'] ?? false,
+        'checkout' => $existing['checkout'] ?? null,
     ];
 }
 
@@ -104,7 +105,7 @@ if ($method !== 'POST') errorReply('Methode nicht erlaubt.', 405);
 $input = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($input)) errorReply('Ungültige JSON-Anfrage.');
 $action = $input['action'] ?? '';
-if (!in_array($action, ['create', 'update', 'retire', 'restore', 'import'], true)) errorReply('Unbekannte Aktion.');
+if (!in_array($action, ['create', 'update', 'retire', 'restore', 'import', 'checkout', 'return'], true)) errorReply('Unbekannte Aktion.');
 $lock = fopen(INVENTORY_LOCK, 'c');
 if (!$lock || !flock($lock, LOCK_EX)) errorReply('Datenspeicher belegt.', 503);
 $state = readStore();
@@ -146,6 +147,25 @@ if ($action === 'create') {
     if (!idOk($id) || !isset($state['inventory'][$id])) errorReply('Gegenstand nicht gefunden.', 404);
     if ($action === 'retire') {
         $state['inventory'][$id]['retired'] = true;
+    } elseif ($action === 'checkout') {
+        // Mitnahme: für welches Kind (Mitglied oder Name). Warnung, wenn das Material jemand anderem zugeordnet ist.
+        $it = $state['inventory'][$id];
+        if (!empty($it['checkout'])) errorReply('Dieses Material ist schon als mitgenommen eingetragen.', 409);
+        $mid = $input['memberId'] ?? null; if ($mid === '') $mid = null;
+        if ($mid !== null && (!idOk($mid) || !isset($state['members'][$mid]))) errorReply('Unbekanntes Mitglied.');
+        $nm = cleanText($input['name'] ?? '', 60);
+        if ($mid === null && $nm === '') errorReply('Bitte angeben, für wen das Material mitgenommen wird.');
+        $owner = $it['assignedMemberId'] ?? null; $ownerName = $owner ? ($state['members'][$owner]['name'] ?? '') : ($it['assignedName'] ?? '');
+        $same = $owner ? $owner === $mid : ($ownerName === '' || mb_strtolower($ownerName) === mb_strtolower($nm));
+        if (!$same && empty($input['confirm'])) {
+            $for = $mid ? ($state['members'][$mid]['name'] ?? '') : $nm;
+            reply(['warn' => "Dieses Material ist {$ownerName} zugeordnet. Du möchtest es für {$for} mitnehmen. Bitte prüfe, ob das abgesprochen ist."], 409);
+        }
+        $state['inventory'][$id]['checkout'] = ['memberId' => $mid, 'name' => $mid ? '' : $nm, 'by' => null, 'at' => time(), 'from' => $it['location'] ?? 'Turnhalle', 'due' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)($input['due'] ?? '')) ? $input['due'] : ''];
+        $state['inventory'][$id]['location'] = 'mitgenommen';
+    } elseif ($action === 'return') {
+        $it = $state['inventory'][$id];
+        if (!empty($it['checkout'])) { $state['inventory'][$id]['location'] = $it['checkout']['from'] ?? 'Turnhalle'; $state['inventory'][$id]['checkout'] = null; }
     } elseif ($action === 'restore') {
         $state['inventory'][$id]['retired'] = false;
     } else {

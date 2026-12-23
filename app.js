@@ -5,14 +5,14 @@ const WD=['So','Mo','Di','Mi','Do','Fr','Sa'],MO=['Jan','Feb','März','Apr','Mai
 const ST={ja:'Zusage',nein:'Absage',vielleicht:'Vielleicht'};
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
 let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f0-9]{32}$/.test(t))}catch(e){}
-const APPV='4.4';
+const APPV='5.0';
 // Verwaltungsmodus (./?verwaltung bzw. admin.html): eigene Anmeldung mit Benutzername + Passwort, getrennt vom Mitglieder-Zugang.
 const ADMIN=new URLSearchParams(location.search).has('verwaltung');
 const ss={get:k=>{try{return sessionStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch(e){}}};
 let sess=ADMIN?ss.get('rhf-sess'):'';
 const setClub=c=>{if(!c)return;$('#club').textContent=c;document.title='Teamkabine · '+c};
 const ROLE_L={vorstand:'Abteilungsleitung',trainer:'Trainer',material:'Material'};
-let teamsAll=[],teamSet=false,vs=ADMIN?ss.get('rhf-vs'):'',loginUsers={},sessMember='',myInv=[],invItems=[],invF={cat:'',size:'',asg:'',loc:'',cond:'',q:'',old:false},invEdit=null,me=ls.get('rhf-me'),myIds=[],events=[],members=[],answers=[],invites=[],admin=false,perms=[],actAs=[],rolesAll=['vorstand','trainer','material'],showPast=false,team='',loaded=false,view='list',shown={};
+let teamsAll=[],teamSet=false,vs=ADMIN?ss.get('rhf-vs'):'',loginUsers={},sessMember='',myInv=[],invItems=[],rides=[],bring=[],openX={},invF={cat:'',size:'',asg:'',loc:'',cond:'',q:'',old:false},invEdit=null,me=ls.get('rhf-me'),myIds=[],events=[],members=[],answers=[],invites=[],admin=false,perms=[],actAs=[],rolesAll=['vorstand','trainer','material'],showPast=false,team='',loaded=false,view='list',shown={};
 const saveTokens=()=>ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');
 const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
 const today=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
@@ -33,7 +33,7 @@ async function api(body,extra){
   if(body){opt.method='POST';opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(body)}
   let r,j={};
   try{r=await fetch(extra?.url||'api.php',opt);j=await r.json().catch(()=>({}))}catch(e){throw{offline:true,msg:'Keine Verbindung. Bitte später erneut versuchen.'}}
-  if(!r.ok)throw{status:r.status,msg:j.fehler||'Fehler '+r.status};
+  if(!r.ok)throw{status:r.status,msg:j.fehler||j.warn||'Fehler '+r.status,warn:j.warn};
   return j;
 }
 function showGate(){loaded=false;$('#gate').hidden=false;$('#app').hidden=$('#nav').hidden=$('#me-wrap').hidden=true;
@@ -45,7 +45,7 @@ async function refresh(){
   try{
     const j=await api();
     if(j.version&&j.version!==APPV){let done='';try{done=sessionStorage.getItem('rhf-rl')||''}catch(e){}if(done!==j.version){try{sessionStorage.setItem('rhf-rl',j.version)}catch(e){}location.reload();return}}
-    setClub(j.club);teamsAll=j.teams||[];events=j.events||[];members=j.members||[];answers=j.answers||[];invites=j.invites||[];admin=!!j.admin;myIds=j.me||[];perms=j.perms||(admin?['verwaltung','termine','einladen','material']:[]);actAs=j.actAs||myIds;rolesAll=j.roles||rolesAll;myInv=j.myInventory||[];loginUsers=j.loginUsers||{};sessMember=j.sessionMember||'';
+    setClub(j.club);teamsAll=j.teams||[];events=j.events||[];members=j.members||[];answers=j.answers||[];invites=j.invites||[];admin=!!j.admin;myIds=j.me||[];perms=j.perms||(admin?['verwaltung','termine','einladen','material']:[]);actAs=j.actAs||myIds;rolesAll=j.roles||rolesAll;myInv=j.myInventory||[];rides=j.rides||[];bring=j.bring||[];loginUsers=j.loginUsers||{};sessMember=j.sessionMember||'';
     tokMap={};(j.meMap||[]).forEach((id,i)=>{if(id)tokMap[id]=tokens[i]});
     if(j.meMap&&j.meMap.some(x=>!x)){tokens=tokens.filter((t,i)=>j.meMap[i]);saveTokens()}
     if(!loaded){loaded=true;$('#gate').hidden=true;$('#app').hidden=$('#nav').hidden=false;if(ADMIN)setView(perms.includes('termine')||perms.includes('verwaltung')?'adm':perms.includes('material')?'mat':'list')}
@@ -68,8 +68,7 @@ function render(){
   if(ADMIN){const who=sessMember?(byId[sessMember]||{}).name:'Notfallzugang (Vorstandscode)';
     mw.innerHTML=`Verwaltung<span class="me-name">${esc(who||'')}${roleTxt?`<span class="badge">${esc(roleTxt)}</span>`:''}</span>`}
   else
-  mw.innerHTML=mine.length>1?`<label class="me">Ich antworte für<select id="me">${mine.map(m=>`<option value="${esc(m.id)}"${m.id===me?' selected':''}>${esc(m.name)}</option>`).join('')}</select></label>`
-    :mine.length?`Angemeldet als<span class="me-name">${esc(mine[0].name)}${roleTxt?`<span class="badge">${esc(roleTxt)}</span>`:''}</span>`:'';
+  mw.innerHTML=mine.length?`Angemeldet als<span class="me-name">${esc((own[0]||mine[0]).name)}${mine.length>1?`<small class="fam"> + ${esc(mine.filter(m=>m!==(own[0]||mine[0])).map(m=>m.name.split(' ')[0]).join(', '))}</small>`:''}${roleTxt?`<span class="badge">${esc(roleTxt)}</span>`:''}</span>`:'';
   const anyAdm=ADMIN&&(has('termine')||has('einladen')||has('verwaltung'));
   $('#tab-adm').hidden=!anyAdm;if(!anyAdm&&view==='adm')setView('list');
   $('#tab-mat').hidden=!(ADMIN&&has('material'));if($('#tab-mat').hidden&&view==='mat')setView('list');
@@ -92,15 +91,18 @@ function render(){
   if(!teamSet)team=myTeams.length?'mine':'';
   if(team&&team!=='mine'&&!teamsAll.some(t=>t.id===team))team='';
   if(team==='mine'&&!myTeams.length)team='';
-  $('#filt').innerHTML=teamsAll.length?[...(myTeams.length?[{id:'mine',name:'Meine Mannschaften'}]:[]),{id:'',name:'Alle'},...teamsAll].map(t=>`<button class="chip" data-team="${esc(t.id)}" aria-pressed="${t.id===team}">${esc(t.name)}</button>`).join(''):'';
+  const tChips=[...(myTeams.length?[{id:'mine',name:'Meine Mannschaften'}]:[]),{id:'',name:'Alle'}];
+  $('#filt').innerHTML=teamsAll.length?tChips.map(t=>`<button class="chip" data-team="${esc(t.id)}" aria-pressed="${t.id===team}">${esc(t.name)}</button>`).join('')
+    +`<select id="teamsel" aria-label="Mannschaft wählen" class="chipsel${team&&team!=='mine'?' on':''}"><option value="">Mannschaft …</option>${teamsAll.map(t=>`<option value="${esc(t.id)}"${t.id===team?' selected':''}>${esc(t.name)}</option>`).join('')}</select>`:'';
   tBoxes('#r2-teams');$('#ver').textContent='Version '+APPV;
   const t0=today();
-  let list=events.filter(e=>!team||!(e.teams||[]).length||(team==='mine'?e.teams.some(t=>myTeams.includes(t)):e.teams.includes(team))).filter(e=>showPast||pd(e.date)>=t0).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+  visibleEv=e=>!team||!(e.teams||[]).length||(team==='mine'?e.teams.some(t=>myTeams.includes(t)):e.teams.includes(team));
+  let list=events.filter(visibleEv).filter(e=>showPast||pd(e.date)>=t0).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
   if(showPast)list.reverse();
   $('#events').innerHTML=list.length?list.map(card).join(''):`<div class="empty"><h3>Keine anstehenden Termine</h3><p>${has('termine')?'Unter „Verwaltung“ lassen sich Trainings und Spiele anlegen.':'Vorstand und Trainer tragen Trainings und Spiele hier ein.'}</p></div>`;
   const nm=id=>(byId[id]||{}).name||'';
   $('#sec-mymat').hidden=ADMIN||!myInv.length;
-  $('#mymat').innerHTML=myInv.map(i=>`<li><div><b>${esc(i.name)}</b>${i.size?' · Gr. '+esc(i.size):''}<br><small>Nr. ${esc(i.inventoryNumber)} · ${esc(i.category)} · Zustand: ${esc(i.condition)} · Standort: ${esc(i.location)}${actAs.length>1?' · für '+esc((byId[i.assignedMemberId]||{}).name||''):''}</small></div></li>`).join('');
+  $('#mymat').innerHTML=myInv.map(i=>`<li><div><b>${esc(i.inventoryNumber)} · ${esc(i.name)}</b>${i.color?' '+esc(i.color):''}${i.size?' · Gr. '+esc(i.size):''}<br><small>${esc(i.category)}${actAs.length>1?' · für '+esc((byId[i.assignedMemberId]||{}).name||''):''} · ${i.checkout?`<b class="out">mitgenommen seit ${new Date(i.checkout.at*1000).toLocaleDateString('de-DE')}</b>`:'liegt in der '+esc(i.location||'Turnhalle')}</small></div>${i.checkout?`<button class="pri sm" data-cret="${esc(i.id)}">Zurück­gegeben</button>`:`<button class="ghost" data-cout="${esc(i.id)}">Mitnehmen</button>`}</li>`).join('');
   $('#profiles').innerHTML=mine.length?mine.map(m=>{const ti=myIds.indexOf(m.id),isOwn=myIds.includes(m.id);
     const kids=members.filter(k=>(k.guardians||[]).includes(m.id)),gs=(m.guardians||[]).filter(g=>byId[g]);
     return`<div class="prof" data-mid="${esc(m.id)}">
@@ -120,36 +122,103 @@ function render(){
   $('#adm-teams').innerHTML=teamsAll.length?teamsAll.map(t=>`<li data-tid="${esc(t.id)}"><input value="${esc(t.name)}" maxlength="40" aria-label="Name der Mannschaft"><small class="small">${cnt(t.id)} Spieler</small><button class="ghost" data-rent>Umbenennen</button><button class="ghost del" data-delteam>Löschen</button></li>`).join(''):'<li><span>Noch keine Mannschaften.</span></li>';
   $('#inv').innerHTML=invites.length?invites.map(i=>`<li><code>${esc(fmtCode(i.code))}</code><small>${i.note?esc(i.note)+' · ':''}gültig bis ${new Date(i.expires*1000).toLocaleDateString('de-DE')}</small><button class="ghost" data-copyinv="${esc(i.code)}">Kopieren</button><button class="ghost del" data-delinv="${esc(i.code)}">Löschen</button></li>`).join(''):'<li><small>Keine offenen Codes.</small></li>';
   $('#copy-inv').hidden=!invites.length;
-  $('#adm-ev').innerHTML=[...events].sort((a,b)=>a.date.localeCompare(b.date)).filter(e=>pd(e.date)>=t0||showPast).map(e=>{const d=pd(e.date);return`<li><span>${WD[d.getDay()]} ${d.getDate()}. ${MO[d.getMonth()]} ${e.time?esc(e.time)+' ':''}· ${esc(e.title||e.type)}${tNames(e.teams).length?' · '+esc(tNames(e.teams).join(', ')):''}</span><button class="ghost del" data-delev="${esc(e.id)}">Löschen</button></li>`}).join('')||'<li><span>Keine kommenden Termine.</span></li>';
+  $('#adm-ev').innerHTML=[...events].sort((a,b)=>a.date.localeCompare(b.date)).filter(e=>pd(e.date)>=t0||showPast).map(e=>{const d=pd(e.date);return`<li class="mem" data-eid="${esc(e.id)}"><span>${WD[d.getDay()]} ${d.getDate()}. ${MO[d.getMonth()]} ${e.time?esc(e.time)+' ':''}· ${esc(e.title||e.type)}${tNames(e.teams).length?' · '+esc(tNames(e.teams).join(', ')):''}${e.cancelled?' · <b style="color:var(--no)">fällt aus</b>':''}</span><button class="ghost" data-editev>Ändern</button><button class="ghost del" data-delev="${esc(e.id)}">Löschen</button>
+    ${editEv===e.id?`<form class="grid evedit full" data-evedit style="flex-basis:100%"><label>Datum<input name="date" type="date" value="${esc(e.date)}"></label><label>Uhrzeit<input name="time" type="time" value="${esc(e.time||'')}"></label><label class="full">Titel<input name="title" maxlength="80" value="${esc(e.title||'')}"></label><label class="full">Ort<input name="place" maxlength="120" value="${esc(e.place||'')}"></label><label class="full">Hinweis<input name="note" maxlength="200" value="${esc(e.note||'')}"></label><label class="check full"><input type="checkbox" name="cancelled"${e.cancelled?' checked':''}> Termin fällt aus (bleibt sichtbar, Antworten sind gesperrt)</label><div class="btns full"><button class="pri" type="submit">Speichern</button><button class="ghost" type="button" data-editev>Abbrechen</button></div></form>`:''}</li>`}).join('')||'<li><span class="small">Keine kommenden Termine.</span></li>';
+  // Beteiligung der letzten 8 Wochen
+  if(has('termine')){const from=new Date(t0);from.setDate(from.getDate()-56);const pastEv=events.filter(e=>!e.cancelled&&pd(e.date)<t0&&pd(e.date)>=from);
+    const rows=members.filter(m=>m.player!==false).map(m=>{const mine=pastEv.filter(e=>rel_(e).some(r=>r.id===m.id));const yes=mine.filter(e=>answers.some(a=>a.eventId===e.id&&a.memberId===m.id&&a.status==='ja')).length;return{m,n:mine.length,yes}}).filter(r=>r.n).sort((a,b)=>b.yes/b.n-a.yes/a.n||String(a.m.name).localeCompare(String(b.m.name),'de'));
+    $('#adm-stats').innerHTML=rows.length?rows.map(r=>`<div class="stat"><span>${esc(r.m.name)}</span><span class="bar2"><i style="width:${Math.round(r.yes/r.n*100)}%"></i></span><b>${r.yes}/${r.n}</b></div>`).join(''):'<p class="small">Noch keine vergangenen Termine in den letzten 8 Wochen.</p>'}
+  $('#sec-stats').hidden=!has('termine');
   $('#adm-mem').innerHTML=[...members].sort((a,b)=>String(a.name).localeCompare(String(b.name),'de')).map(m=>{const info=[tNames(m.teams).join(', '),m.player===false?'spielt nicht':'',(m.guardians||[]).filter(g=>byId[g]).length?'Eltern: '+(m.guardians||[]).map(nm).filter(Boolean).join(', '):''].filter(Boolean).join(' · ');
     return`<li class="mem" data-rmid="${esc(m.id)}"><span>${esc(m.name)}${info?`<br><small class="small">${esc(info)}</small>`:''}</span><span class="roles">${rolesAll.map(r=>`<button class="chip" data-role="${esc(r)}" aria-pressed="${(m.roles||[]).includes(r)}">${esc(ROLE_L[r]||r)}</button>`).join('')}</span><button class="ghost del" data-delmem="${esc(m.id)}">Entfernen</button></li>`}).join('')||'<li><span>Noch hat sich niemand angemeldet.</span></li>';
 }
-let tokMap={};
+let tokMap={},visibleEv=()=>true,editEv='';
 const tokenFor=id=>tokMap[id]||'';
+const RIDE_TYPES=['Spiel','Turnier','Sonstiges'];
+function rel_(e){const et=e.teams||[];return members.filter(m=>m.player!==false&&(!et.length||(m.teams||[]).some(t=>et.includes(t))))}
+function until(d){const n=Math.round((d-today())/86400000);return n===0?'heute':n===1?'morgen':n>1&&n<14?`in ${n} Tagen`:''}
+function initials(n){return String(n||'?').split(/\s+/).map(x=>x[0]).slice(0,2).join('').toUpperCase()}
 function card(e){
-  const d=pd(e.date),past=d<today();
-  const et=e.teams||[];const rel=members.filter(m=>m.player!==false&&(!et.length||(m.teams||[]).some(t=>et.includes(t))));
+  const d=pd(e.date),past=d<today()||!!e.cancelled,byId=Object.fromEntries(members.map(m=>[m.id,m])),nm=id=>(byId[id]||{}).name||'';
+  const et=e.teams||[],rel=rel_(e);
   const by={ja:[],nein:[],vielleicht:[],offen:[]},amap={};
   answers.filter(a=>a.eventId===e.id).forEach(a=>amap[a.memberId]=a);
   rel.forEach(m=>{const a=amap[m.id];by[a&&by[a.status]?a.status:'offen'].push({m,a})});
-  const n=rel.length||1,mine=amap[me],relMe=!me||rel.some(m=>m.id===me)||!!amap[me];
-  const w=k=>(by[k].length/n*100).toFixed(1)+'%';
-  const li=arr=>arr.length?arr.map(({m,a})=>`<li>${esc(m.name)}${a&&a.comment?`<em>${esc(a.comment)}</em>`:''}</li>`).join(''):'<li style="color:var(--mute)">–</li>';
-  return`<article class="ev${past?' past':''}" data-ev="${esc(e.id)}">
+  const n=rel.length||1,w=k=>(by[k].length/n*100).toFixed(1)+'%';
+  const li=arr=>arr.length?arr.map(({m,a})=>`<li><span class="av">${esc(initials(m.name))}</span><span>${esc(m.name)}${a&&a.comment?`<em>${esc(a.comment)}</em>`:''}</span></li>`).join(''):'<li class="none">–</li>';
+  // Wer aus meiner Familie antwortet für diesen Termin?
+  const people=actAs.map(id=>byId[id]).filter(m=>m&&(rel.some(r=>r.id===m.id)||amap[m.id]));
+  const ansRows=past?'':people.length?people.map(m=>{const a=amap[m.id]||{};return`<div class="prow" data-mid="${esc(m.id)}">
+      ${people.length>1||!myIds.includes(m.id)?`<div class="pn"><span class="av">${esc(initials(m.name))}</span>${esc(m.name)}</div>`:''}
+      <div class="ans">${[['ja','yes','Zusage','✓'],['nein','no','Absage','✕'],['vielleicht','may','Vielleicht','?']].map(([k,c,l,ic])=>`<button class="${c}" data-ans="${k}" aria-pressed="${a.status===k}"><span aria-hidden="true">${ic}</span> ${l}</button>`).join('')}</div>
+      <div class="cm"><input data-cm placeholder="Kommentar, z. B. komme später" value="${esc(a.comment||'')}" maxlength="140" aria-label="Kommentar für ${esc(m.name)}"><button class="ghost" data-savecm>Senden</button></div></div>`}).join('')
+    :actAs.length?`<p class="hint">${actAs.some(id=>(byId[id]||{}).player!==false)?'Dieser Termin ist nicht für deine Mannschaften.':'Für diesen Termin ist niemand aus deiner Familie eingeplant. Kinder meldest du unter „Mein Profil“ an.'}</p>`:'';
+  // Fahrgemeinschaften
+  const er=rides.filter(r=>r.eventId===e.id),free=er.reduce((x,r)=>x+Math.max(0,r.seats-(r.riders||[]).length),0);
+  const showRides=RIDE_TYPES.includes(e.type)||er.length;
+  const inRide=id=>er.find(r=>(r.riders||[]).includes(id)||r.driverId===id);
+  const kidsNoRide=actAs.filter(id=>!inRide(id));
+  const ridesHtml=!showRides?'':`<details data-x="r"${openX[e.id+'r']?' open':''}><summary>🚗 Fahrgemeinschaften <span class="pill">${er.length?`${er.length} ${er.length>1?'Fahrten':'Fahrt'} · ${free} frei`:'noch keine'}</span></summary>
+    ${er.map(r=>{const left=r.seats-(r.riders||[]).length,mineR=actAs.includes(r.driverId);return`<div class="ride" data-ride="${esc(r.id)}">
+      <div class="rh"><b>${esc(nm(r.driverId))}</b> fährt${r.from?` ab ${esc(r.from)}`:''}${r.time?` um ${esc(r.time)}`:''}<span class="pill ${left?'ok':'full'}">${left?left+' frei':'voll'}</span></div>
+      ${r.note?`<div class="small">${esc(r.note)}</div>`:''}
+      <div class="seats">${Array.from({length:r.seats},(_,k)=>{const rid=(r.riders||[])[k];return`<span class="seat${rid?' taken':''}">${rid?esc(nm(rid)):'frei'}${rid&&actAs.includes(rid)&&!past?` <button class="x" data-leave="${esc(rid)}" aria-label="austragen">✕</button>`:''}</span>`}).join('')}</div>
+      ${past?'':`<div class="btns">${left?kidsNoRide.filter(id=>id!==r.driverId).map(id=>`<button class="ghost" data-join="${esc(id)}">${esc(nm(id).split(' ')[0])} fährt mit</button>`).join(''):''}${mineR||perms.includes('termine')?`<button class="ghost del" data-delride>Fahrt löschen</button>`:''}</div>`}
+    </div>`}).join('')}
+    ${past||!myIds.length||myIds.every(id=>er.some(r=>r.driverId===id))?'':`<details class="sub"><summary class="addsum">＋ Ich fahre und habe Plätze frei</summary><form class="grid rideform" data-offer>
+      ${myIds.length>1?`<label>Fahrer<select name="drv">${myIds.map(id=>`<option value="${esc(id)}">${esc(nm(id))}</option>`).join('')}</select></label>`:''}
+      <label>Freie Plätze<select name="seats">${[1,2,3,4,5,6,7].map(k=>`<option${k===3?' selected':''}>${k}</option>`).join('')}</select></label>
+      <label>Abfahrt<input name="time" type="time"></label>
+      <label class="full">Treffpunkt<input name="from" maxlength="60" placeholder="z. B. Parkplatz Stadthalle"></label>
+      <label class="full">Hinweis<input name="note" maxlength="120" placeholder="z. B. nur Hinfahrt"></label>
+      <label class="full"><button class="pri" type="submit">Fahrt anbieten</button></label></form></details>`}
+  </details>`;
+  // Bring- und Helferlisten
+  const eb=bring.filter(b=>b.eventId===e.id),openB=eb.reduce((x,b)=>x+Math.max(0,(b.qty||1)-(b.takers||[]).length),0);
+  const who0=myIds[0]||actAs[0]||'';
+  const bl=kind=>eb.filter(b=>(b.kind||'bring')===kind).map(b=>{const t=b.takers||[],left=(b.qty||1)-t.length,im=t.includes(who0);return`<li data-bring="${esc(b.id)}" class="${left?'':'done'}">
+      <div class="bt"><b>${esc(b.text)}</b><span class="pill ${left?'':'ok'}">${t.length}/${b.qty||1}</span>${t.length?`<div class="small">${esc(t.map(nm).filter(Boolean).join(', '))}</div>`:''}</div>
+      ${past||!who0?'':im?`<button class="ghost" data-drop="${esc(who0)}">Austragen</button>`:left?`<button class="pri sm" data-take="${esc(who0)}">${kind==='help'?'Ich helfe':'Bringe ich mit'}</button>`:''}
+      ${!past&&(myIds.includes(b.by)||perms.includes('termine'))?`<button class="x" data-delbring aria-label="Eintrag löschen">✕</button>`:''}</li>`}).join('');
+  const lb=bl('bring'),lh=bl('help');
+  const bringHtml=`<details data-x="b"${openX[e.id+'b']?' open':''}><summary>🧺 Mitbringen &amp; Helfen <span class="pill">${eb.length?(openB?`${openB} offen`:'alles vergeben'):'leer'}</span></summary>
+    ${lh?`<h4 class="lh">Helfer</h4><ul class="blist">${lh}</ul>`:''}${lb?`<h4 class="lh">Mitbringen</h4><ul class="blist">${lb}</ul>`:''}
+    ${!eb.length?'<p class="small">Noch nichts eingetragen. Zum Beispiel Kuchen, Getränke, Fahrdienst oder Aufbau.</p>':''}
+    ${past||!(myIds.length||perms.includes('termine'))?'':`<form class="addb" data-addb><select name="kind" aria-label="Art"><option value="bring">Mitbringen</option><option value="help">Helfer</option></select><input name="text" maxlength="60" placeholder="z. B. Kuchen" required aria-label="Was wird gebraucht?"><select name="qty" aria-label="Anzahl">${[1,2,3,4,5,6,8,10].map(k=>`<option>${k}</option>`).join('')}</select><button class="pri" type="submit">+</button></form>`}
+  </details>`;
+  const place=e.place?`<a href="https://www.openstreetmap.org/search?query=${encodeURIComponent(e.place)}" target="_blank" rel="noopener">${esc(e.place)}</a>`:'';
+  const u=past?'':until(d);
+  const remind=!(d<today())&&!e.cancelled&&perms.includes('termine')&&by.offen.length?`<button class="link" data-remind>📋 Erinnerung kopieren</button>`:'';
+  return`<article class="ev${d<today()?' past':''}${e.cancelled?' cancel':''}${u==='heute'||u==='morgen'?' soon':''}" data-ev="${esc(e.id)}">
   <div class="date"><div class="w">${WD[d.getDay()]}</div><div class="d">${d.getDate()}</div><div class="m">${MO[d.getMonth()]}</div>${e.time?`<div class="t">${esc(e.time)}</div>`:''}</div>
-  <div>
-    <h3><span class="tag${e.type==='Spiel'||e.type==='Turnier'?' spiel':''}">${esc(e.type)}</span>${esc(e.title||e.type)}</h3>
-    <div class="meta">${[tNames(et).join(', '),e.place].filter(Boolean).map(esc).join(' · ')}</div>
-    ${e.note?`<div style="font-size:14px;margin-bottom:6px">${esc(e.note)}</div>`:''}
+  <div class="head">
+    <div class="tags"><span class="tag t-${esc(String(e.type).toLowerCase())}">${esc(e.type)}</span>${e.cancelled?'<span class="tag t-x">Fällt aus</span>':''}${u&&!e.cancelled?`<span class="when">${u}</span>`:''}</div>
+    <h3>${esc(e.title||e.type)}</h3>
+    <div class="meta">${[esc(tNames(et).join(', ')),place].filter(Boolean).join(' · ')}</div>
+  </div>
+  <div class="body">
+    ${e.note?`<div class="note2">${esc(e.note)}</div>`:''}
     <div class="cnt" aria-hidden="true"><i style="width:${w('ja')};background:var(--yes)"></i><i style="width:${w('vielleicht')};background:var(--may)"></i><i style="width:${w('nein')};background:var(--no)"></i></div>
-    <div class="sum"><span><b>${by.ja.length}</b> Zusagen</span><span><b>${by.vielleicht.length}</b> vielleicht</span><span><b>${by.nein.length}</b> Absagen</span><span><b>${by.offen.length}</b> offen</span></div>
-    ${past||!me?'':!relMe?`<p class="meta" style="margin-top:10px">${(members.find(x=>x.id===me)||{}).player===false?'Du bist als „spielt nicht mit“ eingetragen. Wähle oben ein Kind aus, um für es zu antworten.':'Dieser Termin ist nicht für deine Mannschaften.'}</p>`:`<div class="ans">${['ja','nein','vielleicht'].map(k=>`<button class="${k==='ja'?'yes':k==='nein'?'no':'may'}" data-ans="${k}" aria-pressed="${mine?.status===k}">${ST[k]}</button>`).join('')}</div>
-    <div class="cm"><input data-cm placeholder="Kommentar (optional), z. B. komme später" value="${esc(mine?.comment||'')}" maxlength="140"><button class="ghost" data-savecm>Senden</button></div>`}
-    <details><summary>Wer kommt?</summary><div class="who">
-      <div><h4>Zusagen</h4><ul>${li(by.ja)}</ul></div><div><h4>Vielleicht</h4><ul>${li(by.vielleicht)}</ul></div>
-      <div><h4>Absagen</h4><ul>${li(by.nein)}</ul></div><div><h4>Noch keine Antwort</h4><ul>${li(by.offen)}</ul></div>
+    <div class="sum"><span class="s-yes"><b>${by.ja.length}</b> dabei</span><span class="s-may"><b>${by.vielleicht.length}</b> vielleicht</span><span class="s-no"><b>${by.nein.length}</b> abgesagt</span><span><b>${by.offen.length}</b> offen</span></div>
+    ${ansRows}
+    <details data-x="w"${openX[e.id+'w']?' open':''}><summary>👥 Wer kommt? <span class="pill">${by.ja.length} von ${rel.length}</span></summary><div class="who">
+      <div><h4>Dabei</h4><ul>${li(by.ja)}</ul></div><div><h4>Vielleicht</h4><ul>${li(by.vielleicht)}</ul></div>
+      <div><h4>Abgesagt</h4><ul>${li(by.nein)}</ul></div><div><h4>Noch keine Antwort</h4><ul>${li(by.offen)}</ul></div>
     </div></details>
+    ${ridesHtml}${bringHtml}
+    ${past?'':`<div class="evfoot">${remind}<button class="link" data-ics>📅 In den Kalender</button></div>`}
   </div></article>`;
+}
+// Kalenderdatei (.ics) für einen oder alle angezeigten Termine
+function icsFor(list){
+  const p=n=>String(n).padStart(2,'0'),x=t=>String(t||'').replace(/[\\,;]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+  const now=new Date(),stamp=`${now.getUTCFullYear()}${p(now.getUTCMonth()+1)}${p(now.getUTCDate())}T${p(now.getUTCHours())}${p(now.getUTCMinutes())}00Z`;
+  const ev=list.map(e=>{const d=e.date.replace(/-/g,'');let a,b;
+    if(e.time){const [h,m]=e.time.split(':').map(Number),end=new Date(2000,0,1,h,m+(e.type==='Training'?90:120));a=`DTSTART;TZID=Europe/Berlin:${d}T${p(h)}${p(m)}00`;b=`DTEND;TZID=Europe/Berlin:${d}T${p(end.getHours())}${p(end.getMinutes())}00`}
+    else{const n=pd(e.date);n.setDate(n.getDate()+1);a=`DTSTART;VALUE=DATE:${d}`;b=`DTEND;VALUE=DATE:${n.getFullYear()}${p(n.getMonth()+1)}${p(n.getDate())}`}
+    return['BEGIN:VEVENT',`UID:${e.id}@teamkabine`,`DTSTAMP:${stamp}`,a,b,`SUMMARY:${x((e.title||e.type)+(tNames(e.teams).length?' ('+tNames(e.teams).join(', ')+')':''))}`,e.place?`LOCATION:${x(e.place)}`:'',e.note?`DESCRIPTION:${x(e.note)}`:'','END:VEVENT'].filter(Boolean).join('\r\n')});
+  const txt=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Teamkabine//DE','CALSCALE:GREGORIAN',...ev,'END:VCALENDAR'].join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/calendar'}));a.download=list.length===1?`termin-${list[0].date}.ics`:'teamkabine-termine.ics';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
 }
 let busy=false;
 async function act(body,ok){
@@ -158,12 +227,12 @@ async function act(body,ok){
   catch(e){toast(e.msg);if(e.status===403)refresh();return null}
   finally{busy=false}
 }
-function answer(evId,patch){
-  if(!me)return;
-  const cur=answers.find(a=>a.eventId===evId&&a.memberId===me)||{};
+function answer(evId,mid,patch){
+  if(!mid)return;
+  const cur=answers.find(a=>a.eventId===evId&&a.memberId===mid)||{};
   if(patch.status!==undefined&&patch.status===cur.status)return;
   if(patch.comment!==undefined&&patch.comment===(cur.comment||''))return;
-  act({action:'answer',eventId:evId,memberId:me,...patch},patch.status?ST[patch.status]+' gespeichert':'Kommentar gespeichert');
+  act({action:'answer',eventId:evId,memberId:mid,...patch},patch.status?ST[patch.status]+' gespeichert':'Kommentar gespeichert');
 }
 function confirmBtn(b,fn,label){
   if(b.dataset.armed){fn();return}
@@ -182,13 +251,27 @@ document.addEventListener('click',async ev=>{
   const art=b.closest('[data-ev]'),prof=b.closest('[data-mid]');
   if(b.dataset.gate){setGate(b.dataset.gate)}
   else if(b.dataset.view){setView(b.dataset.view)}
-  else if(b.dataset.ans&&art)answer(art.dataset.ev,{status:b.dataset.ans});
-  else if(b.hasAttribute('data-savecm')&&art)answer(art.dataset.ev,{comment:art.querySelector('[data-cm]').value.trim()});
+  else if(b.dataset.ans&&art){const r=b.closest('[data-mid]');answer(art.dataset.ev,r.dataset.mid,{status:b.dataset.ans})}
+  else if(b.hasAttribute('data-savecm')&&art){const r=b.closest('[data-mid]');answer(art.dataset.ev,r.dataset.mid,{comment:r.querySelector('[data-cm]').value.trim()})}
+  else if(b.dataset.join&&art)act({action:'joinRide',rideId:b.closest('[data-ride]').dataset.ride,memberId:b.dataset.join},'Mitfahrt eingetragen');
+  else if(b.dataset.leave&&art)act({action:'leaveRide',rideId:b.closest('[data-ride]').dataset.ride,memberId:b.dataset.leave},'Ausgetragen');
+  else if(b.hasAttribute('data-delride'))confirmBtn(b,()=>act({action:'deleteRide',rideId:b.closest('[data-ride]').dataset.ride},'Fahrt gelöscht'),'Wirklich löschen?');
+  else if(b.dataset.take)act({action:'takeBring',id:b.closest('[data-bring]').dataset.bring,memberId:b.dataset.take},'Eingetragen, danke!');
+  else if(b.dataset.drop)act({action:'dropBring',id:b.closest('[data-bring]').dataset.bring,memberId:b.dataset.drop},'Ausgetragen');
+  else if(b.hasAttribute('data-delbring'))confirmBtn(b,()=>act({action:'deleteBring',id:b.closest('[data-bring]').dataset.bring},'Eintrag gelöscht'),'Löschen?');
+  else if(b.hasAttribute('data-remind')&&art){const e=events.find(x=>x.id===art.dataset.ev);if(!e)return;const d=pd(e.date),am=new Set(answers.filter(a=>a.eventId===e.id&&a.status).map(a=>a.memberId));
+    const open=rel_(e).filter(m=>!am.has(m.id)).map(m=>m.name);
+    copy(`${e.title||e.type} am ${WD[d.getDay()]}, ${d.getDate()}. ${MO[d.getMonth()]}${e.time?' um '+e.time:''}${e.place?' ('+e.place+')':''}: Bitte in der Teamkabine zu- oder absagen! Noch offen: ${open.join(', ')}. ${location.origin+location.pathname.replace(/[^/]*$/,'')}`)}
+  else if(b.hasAttribute('data-ics')&&art){const e=events.find(x=>x.id===art.dataset.ev);if(e)icsFor([e])}
+  else if(b.id==='ics-all'){const t0=today();icsFor(events.filter(e=>pd(e.date)>=t0&&visibleEv(e)).sort((a,b)=>a.date.localeCompare(b.date)))}
+  else if(b.dataset.cout)act({action:'invCheckout',id:b.dataset.cout},'Als mitgenommen eingetragen');
+  else if(b.dataset.cret)act({action:'invReturn',id:b.dataset.cret},'Zurückgebracht, danke!');
   else if(b.dataset.team!==undefined){team=b.dataset.team;teamSet=true;render()}
   else if(b.id==='past'){showPast=!showPast;b.setAttribute('aria-pressed',showPast);b.textContent=showPast?'Nur kommende':'Vergangene zeigen';render()}
   else if(b.dataset.tok!==undefined&&prof){const id=prof.dataset.mid;shown[id]=!shown[id];render()}
   else if(b.dataset.copytok)copy(tokenFor(b.dataset.copytok));
   else if(b.hasAttribute('data-delme')&&prof)confirmBtn(b,async()=>{const id=prof.dataset.mid;const r=await act({action:'deleteMe',memberId:id},'Profil gelöscht');if(r){tokens=tokens.filter(t=>t!==tokMap[id]);saveTokens();delete tokMap[id];refresh()}},'Wirklich alles löschen?');
+  else if(b.hasAttribute('data-editev')){const id=b.closest('[data-eid]').dataset.eid;editEv=editEv===id?'':id;render()}
   else if(b.dataset.delev)confirmBtn(b,()=>act({action:'deleteEvent',id:b.dataset.delev},'Termin gelöscht'));
   else if(b.dataset.delmem)confirmBtn(b,()=>act({action:'deleteMember',id:b.dataset.delmem},'Mitglied entfernt'));
   else if(b.hasAttribute('data-rent')){const li=b.closest('[data-tid]');act({action:'renameTeam',id:li.dataset.tid,name:li.querySelector('input').value.trim()},'Mannschaft umbenannt')}
@@ -203,6 +286,10 @@ document.addEventListener('click',async ev=>{
   else if(b.id==='copy-inv')copy(invites.map(i=>fmtCode(i.code)).join('\n'));
   else if(b.id==='imp-go'&&impRows.length){const j=await (async()=>{try{return await api({action:'import',items:impRows},{url:'inventory-api.php'})}catch(e){toast(e.msg);return null}})();
     if(j){toast(j.created+' neu, '+(j.updated||0)+' ergänzt');$('#imp-info').textContent=`${j.created} neu angelegt, ${j.updated||0} ergänzt`+(j.skipped.length?`, ${j.skipped.length} unverändert`:'')+(j.errors.length?`, fehlerhaft: ${j.errors.join(', ')}`:'')+'.';impRows=[];$('#imp-go').hidden=true;$('#imp-file').value='';loadInv()}}
+  else if(b.id==='co-go'||b.id==='co-force'){const body={action:'checkout',id:invEdit.id,memberId:$('#co-mid').value||null,name:$('#co-name').value.trim(),due:$('#co-due').value,confirm:b.id==='co-force'};
+    try{await api(body,{url:'inventory-api.php'});toast('Als mitgenommen eingetragen');invEdit=null;await loadInv()}
+    catch(e){if(e.status===409&&e.warn){$('#co-warn').innerHTML=`<div class="warn">${esc(e.warn)}</div>`;b.id='co-force';b.textContent='Trotzdem mitnehmen'}else $('#item-err').textContent=e.msg}}
+  else if(b.id==='co-ret')invAct({action:'return',id:invEdit.id},'Zurückgebracht');
   else if(b.id==='inv-new'){invEdit={};renderInv();$('#f-item').scrollIntoView({block:'start'})}
   else if(b.dataset.editinv){invEdit=invItems.find(i=>i.id===b.dataset.editinv)||null;renderInv();$('#f-item').scrollIntoView({block:'start'})}
   else if(b.id==='inv-cancel'){invEdit=null;renderInv()}
@@ -214,8 +301,9 @@ document.addEventListener('click',async ev=>{
   else if(b.dataset.rmlogin)confirmBtn(b,()=>act({action:'removeLogin',memberId:b.dataset.rmlogin},'Verwaltungs-Zugang gelöscht'),'Wirklich löschen?');
   else if(b.id==='logout')confirmBtn(b,()=>{tokens=[];saveTokens();me='';ls.set('rhf-vs','');ls.set('rhf-me','');tokMap={};setView('list');showGate();setGate('reg')},'Abmelden? Ohne Zugangscode kommst du nicht zurück.');
 });
+document.addEventListener('toggle',ev=>{const d=ev.target;if(d.tagName==='DETAILS'&&d.dataset.x){const a=d.closest('[data-ev]');if(a)openX[a.dataset.ev+d.dataset.x]=d.open}},true);
 document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.matches('[data-cm]')){ev.preventDefault();ev.target.parentElement.querySelector('[data-savecm]').click()}});
-document.addEventListener('change',ev=>{if(ev.target.id==='imp-file'){readImport(ev.target.files[0]);return}if(ev.target.dataset.invf){const k=ev.target.dataset.invf;invF[k]=ev.target.type==='checkbox'?ev.target.checked:ev.target.value;renderInv();return}if(ev.target.id==='me'){me=ev.target.value;ls.set('rhf-me',me);render()}});
+document.addEventListener('change',ev=>{if(ev.target.id==='teamsel'){team=ev.target.value;teamSet=true;render();return}if(ev.target.id==='imp-file'){readImport(ev.target.files[0]);return}if(ev.target.dataset.invf){const k=ev.target.dataset.invf;invF[k]=ev.target.type==='checkbox'?ev.target.checked:ev.target.value;renderInv();return}if(ev.target.id==='me'){me=ev.target.value;ls.set('rhf-me',me);render()}});
 document.addEventListener('submit',async ev=>{
   const f=ev.target;ev.preventDefault();
   if(f.id==='g-reg')register($('#r-code').value,$('#r-name').value.trim(),tPicked(f),$('#r-err'),{player:$('#r-player').checked});
@@ -226,6 +314,12 @@ document.addEventListener('submit',async ev=>{
     try{const j=await api(null,{tokens:[t],vs:''});if(!(j.me||[]).length)throw{msg:'Code unbekannt.'};if(!tokens.includes(t))tokens.push(t);saveTokens();refresh()}catch(e){$('#t-err').textContent=e.status===401?'Diesen Zugangscode gibt es nicht.':e.msg}}
   else if(f.id==='g-vs'){const v=$('#g-vscode').value,err=$('#gv-err');err.textContent='';
     try{await api({action:'checkAdmin'},{vs:v,sess:''});vs=v;ss.set('rhf-vs',vs);f.reset();await refresh();toast('Notfallzugang aktiv')}catch(e){err.textContent=e.msg}}
+  else if(f.hasAttribute('data-evedit')){const g=k=>f.querySelector(`[name=${k}]`);const id=f.closest('[data-eid]').dataset.eid;editEv='';
+    act({action:'updateEvent',id,date:g('date').value,time:g('time').value,title:g('title').value.trim(),place:g('place').value.trim(),note:g('note').value.trim(),cancelled:g('cancelled').checked},'Termin geändert')}
+  else if(f.hasAttribute('data-offer')){const art=f.closest('[data-ev]'),g=k=>f.querySelector(`[name=${k}]`);
+    act({action:'offerRide',eventId:art.dataset.ev,driverId:g('drv')?g('drv').value:myIds[0],seats:+g('seats').value,time:g('time').value,from:g('from').value.trim(),note:g('note').value.trim()},'Fahrt eingetragen, danke!')}
+  else if(f.hasAttribute('data-addb')){const art=f.closest('[data-ev]'),g=k=>f.querySelector(`[name=${k}]`);
+    act({action:'addBring',eventId:art.dataset.ev,kind:g('kind').value,text:g('text').value.trim(),qty:+g('qty').value},'Eintrag hinzugefügt')}
   else if(f.id==='f-item'){const g=k=>f.querySelector(`[name=${k}]`).value.trim();
     const body={action:invEdit&&invEdit.id?'update':'create',inventoryNumber:g('nr'),category:g('cat')||'Rollschuhe',name:g('name'),size:g('size'),color:g('color'),assignedName:g('aname'),condition:g('cond'),location:g('loc')||'Turnhalle',assignedMemberId:g('asg')||null,notes:g('notes')};
     if(invEdit&&invEdit.id)body.id=invEdit.id;
@@ -311,8 +405,8 @@ function renderInv(){
   let html='',last=null;
   for(const i of list){const grp=(i.category||'')+'|'+(i.size||'');
     if(last!==null&&grp!==last)html+='<tr class="gap"><td colspan="5"></td></tr>';last=grp;
-    const who=invWho(i,byId),linked=!!i.assignedMemberId,note=[i.location&&i.location!=='Turnhalle'?i.location:'',i.notes,i.condition&&i.condition!=='gut'?i.condition:''].filter(Boolean).join(' · ');
-    html+=`<tr data-editinv="${esc(i.id)}" class="${i.retired?'ret':''}${i.condition==='defekt'?' def':''}"><td class="nr">${esc(i.inventoryNumber)}</td><td class="sz">${esc(i.size)}</td><td class="md"><b>${esc(i.name)}</b>${i.color?` <small>${esc(i.color)}</small>`:''}${i.category&&i.category!=='Rollschuhe'?`<br><small>${esc(i.category)}</small>`:''}</td><td class="nt">${esc(note)}${i.retired?' (ausgesondert)':''}</td><td class="nm">${who?esc(who)+(linked?' ✓':''):''}</td></tr>`}
+    const who=invWho(i,byId),linked=!!i.assignedMemberId,note=[i.location&&i.location!=='Turnhalle'&&i.location!=='mitgenommen'?i.location:'',i.notes,i.condition&&i.condition!=='gut'?i.condition:''].filter(Boolean).join(' · ');
+    html+=`<tr data-editinv="${esc(i.id)}" class="${i.retired?'ret':''}${i.condition==='defekt'?' def':''}"><td class="nr">${esc(i.inventoryNumber)}</td><td class="sz">${esc(i.size)}</td><td class="md"><b>${esc(i.name)}</b>${i.color?` <small>${esc(i.color)}</small>`:''}${i.category&&i.category!=='Rollschuhe'?`<br><small>${esc(i.category)}</small>`:''}</td><td class="nt">${esc(note)}${i.retired?' (ausgesondert)':''}</td><td class="nm">${who?esc(who)+(linked?' ✓':''):''}${i.checkout?`<span class="out">mitgenommen${i.checkout.memberId||i.checkout.name?' von '+esc(i.checkout.memberId?(byId[i.checkout.memberId]||{}).name||'':i.checkout.name):''}</span>`:''}</td></tr>`}
   $('#inv-list').innerHTML=list.length?`<div class="itab-wrap"><table class="itab"><thead><tr><th>Nr.</th><th>Gr.</th><th>Modell / Farbe</th><th>Notiz</th><th>Name</th></tr></thead><tbody>${html}</tbody></table></div>`:'<p class="small">Keine passenden Gegenstände.</p>';
   // Formular
   const f=$('#f-item'),e=invEdit;f.hidden=!e;$('#inv-new').hidden=!!e;
@@ -326,6 +420,13 @@ function renderInv(){
     f.querySelector('[name=loc]').value=e.location||'Turnhalle';
     f.querySelector('[name=asg]').innerHTML=opt('','niemand (frei)',e.assignedMemberId||'')+kids.map(m=>opt(m.id,m.name+(m.player===false?' (spielt nicht)':''),e.assignedMemberId||'')).join('');
     f.querySelector('[name=notes]').value=e.notes||'';
+    const kidsOpt=opt('','– aus der App wählen –','')+kids.map(m=>opt(m.id,m.name,'')).join('');
+    const co=e.checkout,coWho=co?(co.memberId?(byId[co.memberId]||{}).name:co.name):'';
+    $('#inv-co').innerHTML=!e.id?'':co?`<b>Mitgenommen</b> für ${esc(coWho||'?')} seit ${new Date(co.at*1000).toLocaleDateString('de-DE')}${co.due?`, Rückgabe geplant ${esc(new Date(co.due).toLocaleDateString('de-DE'))}`:''}.<div class="btns"><button class="pri" type="button" id="co-ret">Zurück­gegeben</button></div>`
+      :`<b>Mitnehmen</b> <span class="small">(Standort wird „mitgenommen“, die feste Zuordnung bleibt)</span>
+      <div class="grid" style="margin-top:8px"><label>Für Kind in der App<select id="co-mid">${kidsOpt}</select></label><label>oder Name<input id="co-name" maxlength="60" value="${esc(e.assignedMemberId?'':e.assignedName||'')}"></label><label>Rückgabe geplant (optional)<input id="co-due" type="date"></label></div>
+      <div id="co-warn"></div><div class="btns"><button class="ghost" type="button" id="co-go">Mitnehmen</button></div>`;
+    if(!co&&e.assignedMemberId)$('#co-mid').value=e.assignedMemberId;
     $('#inv-retire').hidden=!e.id;$('#inv-save-next').hidden=!!e.id;
     $('#dl-cat').innerHTML=[...new Set(['Rollschuhe','Schläger','Helm','Knieschoner','Ellbogenschoner','Handschuhe','Torwartausrüstung',...cats])].map(c=>`<option value="${esc(c)}">`).join('');
     $('#dl-loc').innerHTML=locs.map(c=>`<option value="${esc(c)}">`).join('');}

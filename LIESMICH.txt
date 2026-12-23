@@ -34,6 +34,18 @@ ABLAUF
   mit einem weiteren Code anmelden oder ein vorhandenes Kinderprofil über dessen
   Zugangscode verknüpfen. Danach können Eltern für ihre Kinder zu- und absagen.
 
+- Termine: Jede Karte zeigt Zusagen, Fahrgemeinschaften (bei Spiel, Turnier, Sonstiges),
+  "Mitbringen & Helfen" und "In den Kalender". Eltern antworten je Kind in einer Zeile.
+  Mitbring-/Helfereinträge darf jedes angemeldete Mitglied anlegen, löschen nur wer ihn
+  angelegt hat oder Trainer/Leitung.
+- Trainer und Leitung: Termine unter "Verwaltung" > "Ändern" anpassen oder als
+  "fällt aus" markieren (bleibt sichtbar, Antworten gesperrt). Auf der Terminkarte
+  "Erinnerung kopieren" liefert einen Text mit allen, die noch nicht geantwortet haben,
+  für die Messenger-Gruppe. "Beteiligung" zeigt die Zusagen der letzten 8 Wochen.
+- Material mitnehmen: Eltern tippen unter "Mein Profil" bei zugeordnetem Material auf
+  "Mitnehmen" bzw. "Zurückgegeben". Materialverantwortliche können im Material-Reiter
+  jeden Gegenstand ausgeben; ist er jemand anderem zugeordnet, kommt eine Warnung.
+
 - Vorstand: unter "Verwaltung" zuerst die Mannschaften anlegen (z. B. Herren,
   Damen, U15). Termine können für eine, mehrere oder alle Mannschaften gelten.
 
@@ -51,7 +63,8 @@ ABLAUF
 DATENSCHUTZ
 
 - Gespeichert werden nur Daten, die Mitglieder selbst eingeben: Name, optional
-  Mannschaft, Zu-/Absagen mit optionalem Kommentar. Sichtbar nur für angemeldete
+  Mannschaft, Zu-/Absagen mit optionalem Kommentar, Fahrgemeinschafts- und
+  Mitbring-Einträge. Sichtbar nur für angemeldete
   Mitglieder und den Vorstand.
 - Jedes Mitglied kann sein Profil samt aller Antworten selbst löschen.
 - Termine werden 365 Tage nach dem Datum samt Antworten automatisch gelöscht
