@@ -8,7 +8,7 @@ let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f
 // Umzug von der alten Adresse: umzug/index.html gibt die Zugänge im #-Teil der Adresse mit (wird nie an den Server geschickt).
 if(location.hash.startsWith('#umzug=')){const add=decodeURIComponent(location.hash.slice(7)).split(',').filter(t=>/^[a-f0-9]{32}$/.test(t));
   tokens=[...new Set([...tokens,...add])];ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
-const APPV='5.15';
+const APPV='5.16';
 // Verwaltungsmodus (./?verwaltung bzw. admin.html): eigene Anmeldung mit Benutzername + Passwort, getrennt vom Mitglieder-Zugang.
 const ADMIN=new URLSearchParams(location.search).has('verwaltung');
 const ss={get:k=>{try{return sessionStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch(e){}}};
@@ -130,8 +130,8 @@ function render(){
   if(!anyAdm)return;
   if($('#wa-kind'))waSync();
   tBoxes('#e-teams');
-  const cnt=id=>members.filter(m=>(m.teams||[]).includes(id)).length;
-  $('#adm-teams').innerHTML=teamsAll.length?teamsAll.map(t=>`<li data-tid="${esc(t.id)}"><input value="${esc(t.name)}" maxlength="40" aria-label="Name der Mannschaft"><small class="small">${cnt(t.id)} Spieler</small><button class="ghost" data-rent>Umbenennen</button><button class="ghost del" data-delteam>Löschen</button></li>`).join(''):'<li><span>Noch keine Mannschaften.</span></li>';
+  const cnt=id=>{const ms=members.filter(m=>(m.teams||[]).includes(id)),p=ms.filter(m=>m.player!==false).length,o=ms.length-p;return(p===1?'1 Spieler':p+' Spieler')+(o?' · '+o+(o===1?' Elternteil/Betreuer':' Eltern/Betreuer'):'')};
+  $('#adm-teams').innerHTML=teamsAll.length?teamsAll.map(t=>`<li data-tid="${esc(t.id)}"><input value="${esc(t.name)}" maxlength="40" aria-label="Name der Mannschaft"><small class="small">${cnt(t.id)}</small><button class="ghost" data-rent>Umbenennen</button><button class="ghost del" data-delteam>Löschen</button></li>`).join(''):'<li><span>Noch keine Mannschaften.</span></li>';
   $('#inv').innerHTML=invites.length?invites.map(i=>`<li><code>${esc(fmtCode(i.code))}</code><small>${i.note?esc(i.note)+' · ':''}gültig bis ${new Date(i.expires*1000).toLocaleDateString('de-DE')}</small><button class="ghost" data-copyinv="${esc(i.code)}">Kopieren</button><button class="ghost" data-invnote="${esc(i.code)}">Notiz</button><button class="ghost del" data-delinv="${esc(i.code)}">Löschen</button>${editInv===i.code?`<form class="evedit" data-invnoteform="${esc(i.code)}" style="flex-basis:100%"><input data-n maxlength="60" value="${esc(i.note||'')}" placeholder="z. B. an wen du den Code geschickt hast" aria-label="Notiz"><div class="btns"><button class="pri" type="submit">Speichern</button><button class="ghost" type="button" data-invnote="${esc(i.code)}">Abbrechen</button></div></form>`:''}</li>`).join(''):'<li><small>Keine offenen Codes.</small></li>';
   $('#copy-inv').hidden=!invites.length;
   { const seen={},dups=[];events.forEach(e=>{const k=[e.date,e.time||'',e.type,[...(e.teams||[])].sort().join()].join('|');if(seen[k])dups.push(e);else seen[k]=1});
