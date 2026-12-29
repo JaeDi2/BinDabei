@@ -141,6 +141,7 @@ label.check input{width:20px;height:20px;min-height:0;margin:2px 0 0;flex:none;a
 .subnav .cnt{display:inline-block;min-width:20px;padding:2px 6px;line-height:16px;height:auto;text-align:center;border-radius:999px;background:var(--bg);color:var(--mute);font-size:12px}.subnav button[aria-current=true] .cnt{background:rgba(255,255,255,.25);color:#fff}
 .subnav button[aria-current=true]{background:var(--blue);border-color:var(--blue);color:#fff}
 #adm-ev li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 8px;align-items:center}#adm-ev li>button{padding:6px 12px;font-size:14px}#adm-ev li>form{grid-column:1/-1}
+.btnlink{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:10px 16px;color:var(--ink);font-weight:600}
 .evhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.evhead h2{margin:0}
 .evnew{background:var(--bg);border-radius:14px;padding:14px;margin:12px 0}.evnew h3{margin:0}
 #adm-ev li.new{animation:hl 2.5s ease-out}@keyframes hl{from{background:var(--blue2)}to{background:transparent}}
@@ -408,6 +409,18 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
     <section class="adm" id="sec-inv">
       <h2>Einladungscodes</h2>
       <p class="small">Jeder Code gilt einmal und läuft nach einiger Zeit ab. Gib jedem Mitglied einen eigenen Code, die Mitglieder tragen ihren Namen dann selbst ein.</p>
+      <div class="evnew">
+        <h3 style="margin:0 0 4px">Einladung für WhatsApp</h3>
+        <p class="small" style="margin:0 0 8px">Erzeugt die nötigen Codes und eine fertige Nachricht mit Link und Anleitung zum Kopieren.</p>
+        <form id="f-wa" class="grid">
+          <label>Für wen?<select id="wa-kind"><option value="fam">Familie (Elternteil und Kinder)</option><option value="pl">Spielerin oder Spieler</option></select></label>
+          <label id="wa-kids-wrap">Anzahl Kinder<select id="wa-kids"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+          <label class="full"><button class="pri" type="submit">Nachricht erzeugen</button></label>
+        </form>
+        <div id="wa-out" hidden><textarea id="wa-text" rows="12" style="width:100%;margin-top:8px" readonly></textarea>
+          <div class="btns"><button class="pri" type="button" id="wa-copy">Kopieren</button><a class="ghost btnlink" id="wa-open" target="_blank" rel="noopener">In WhatsApp öffnen</a></div></div>
+      </div>
+      <h3 style="margin:14px 0 4px">Nur Codes erzeugen</h3>
       <form id="f-inv" class="grid">
         <label>Anzahl<select id="i-n"><option>1</option><option>5</option><option>10</option><option>20</option></select></label>
         <label>Notiz (optional, nur für euch)<input id="i-note" maxlength="40" placeholder="z. B. U15 Elternabend"></label>
@@ -440,6 +453,6 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
   
 </div></main>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js?v=5.9"></script>
+<script src="app.js?v=5.10"></script>
 </body>
 </html>

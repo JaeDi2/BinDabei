@@ -8,7 +8,7 @@ let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f
 // Umzug von der alten Adresse: umzug/index.html gibt die Zugänge im #-Teil der Adresse mit (wird nie an den Server geschickt).
 if(location.hash.startsWith('#umzug=')){const add=decodeURIComponent(location.hash.slice(7)).split(',').filter(t=>/^[a-f0-9]{32}$/.test(t));
   tokens=[...new Set([...tokens,...add])];ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
-const APPV='5.9';
+const APPV='5.10';
 // Verwaltungsmodus (./?verwaltung bzw. admin.html): eigene Anmeldung mit Benutzername + Passwort, getrennt vom Mitglieder-Zugang.
 const ADMIN=new URLSearchParams(location.search).has('verwaltung');
 const ss={get:k=>{try{return sessionStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch(e){}}};
@@ -298,6 +298,7 @@ document.addEventListener('click',async ev=>{
     else{out.innerHTML=list?`Übernommen: <b>${esc(list)}</b>. Eine Sicherungskopie des vorherigen Stands liegt im Ordner daten.`:'Nichts zu übernehmen.';toast('Daten übernommen');await refresh();if(perms.includes('material'))loadInv()}}
   else if(b.id==='dup-merge'){confirmBtn(b,async()=>{const j=await act({action:'mergeDuplicates',apply:true});if(j)toast(j.merged+' doppelte Termine zusammengeführt')},'Wirklich zusammenführen?')}
   else if(b.hasAttribute('data-mteams')){const id=b.closest('[data-rmid]').dataset.rmid;editMem=editMem===id?'':id;render()}
+  else if(b.id==='wa-copy')copy($('#wa-text').value);
   else if(b.id==='adm-ev-more'){evAllOpen=!evAllOpen;render()}
   else if(b.dataset.sub){admSub=b.dataset.sub;ss.set('rhf-sub',admSub);render();window.scrollTo({top:$('#v-adm').getBoundingClientRect().top+scrollY-8})}
   else if(b.id==='ev-new'){$('#f-ev').hidden=false;b.hidden=true;$('#e-date').focus()}
@@ -363,6 +364,17 @@ document.addEventListener('submit',async ev=>{
   else if(f.hasAttribute('data-login')){act({action:'setLogin',memberId:f.dataset.login,user:f.querySelector('[data-lu]').value.trim(),password:f.querySelector('[data-lp]').value},'Verwaltungs-Zugang gespeichert')}
   else if(f.hasAttribute('data-upd')){const id=f.closest('[data-mid]').dataset.mid;act({action:'updateMe',memberId:id,name:f.querySelector('[data-n]').value.trim(),teams:tPicked(f),player:f.querySelector('[data-pl]').checked},'Profil gespeichert')}
   else if(f.id==='f-team'){const r=await act({action:'addTeam',name:$('#t-name').value.trim()},'Mannschaft angelegt');if(r)$('#t-name').value=''}
+  else if(f.id==='f-wa'){const fam=$('#wa-kind').value==='fam',kids=fam?+$('#wa-kids').value:0;
+    const j=await act({action:'createInvites',count:1+kids,note:fam?'WhatsApp Familie':'WhatsApp Spieler'});if(!j)return;
+    const c=j.codes.map(fmtCode),url=location.origin+location.pathname.replace(/[^/]*$/,''),exp=(invites.find(i=>i.code===j.codes[0])||{}).expires,bis=exp?new Date(exp*1000).toLocaleDateString('de-DE'):'';
+    const L=[`Hallo! Wir nutzen ab sofort die Teamkabine, unsere App für Training, Termine und mehr. So meldest du dich an:`,'',
+      `1. Öffne diesen Link: ${url}?code=${c[0]}`,`   (dein Code: ${c[0]})`];
+    if(fam){L.push(`2. Gib deinen Namen ein und nimm den Haken bei „Ich spiele selbst mit“ heraus.`,`3. Tippe auf „Mein Profil“ und dann unten auf „Weitere Person anmelden“. Gib dort den Code deines Kindes und seinen Namen ein, wähle seine Gruppe und lass „Das ist mein Kind“ angehakt.`);
+      c.slice(1).forEach((k,i)=>L.push(`   Code für ${kids>1?(i+1)+'. Kind':'dein Kind'}: ${k}`));
+      L.push('',`Hat dein Kind schon ein eigenes Profil, zum Beispiel auf seinem Handy? Dann tippe unter „Mein Profil“ auf „Kind verknüpfen“ und gib den Zugangscode aus dem Profil des Kindes ein.`)}
+    else L.push(`2. Gib deinen Namen ein und wähle deine Gruppe.`);
+    L.push('',`Danach kannst du bei jedem Training und Termin mit einem Tipp zu- oder absagen.`,`Jeder Code gilt nur einmal${bis?' und bis zum '+bis:''}. Bitte nicht weitergeben.`);
+    const txt=L.join('\n');$('#wa-text').value=txt;$('#wa-open').href='https://wa.me/?text='+encodeURIComponent(txt);$('#wa-out').hidden=false;copy(txt)}
   else if(f.id==='f-inv'){const j=await act({action:'createInvites',count:+$('#i-n').value,note:$('#i-note').value.trim()});if(j)toast(j.codes.length+(j.codes.length>1?' Codes erzeugt':' Code erzeugt'))}
   else if(f.id==='f-ev'){
     const base={type:$('#e-type').value,teams:tPicked(f),time:$('#e-time').value,meet:$('#e-meet').value,end:$('#e-end').value,title:$('#e-title').value.trim(),place:$('#e-place').value.trim(),note:$('#e-note').value.trim()};
@@ -376,6 +388,7 @@ document.addEventListener('submit',async ev=>{
   }
 });
 $('#e-date').value=ymd(today());
+$('#wa-kind').addEventListener('change',()=>{$('#wa-kids-wrap').hidden=$('#wa-kind').value!=='fam'});
 const inv=new URLSearchParams(location.search).get('code');if(inv)$('#r-code').value=inv;
 refresh();
 setInterval(()=>{if(loaded&&!document.hidden&&!busy&&!document.activeElement?.matches('input,select'))refresh()},30000);
