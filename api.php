@@ -16,7 +16,7 @@ const STORE = __DIR__ . '/daten/speicher.php';
 const LOCK  = __DIR__ . '/daten/speicher.lock';
 const GUARD = "<?php exit; ?>\n";
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const APP_VERSION = '5.10';   // Programmversion (für automatisches Neuladen der Seite)
+const APP_VERSION = '5.11';   // Programmversion (für automatisches Neuladen der Seite)
 const SCHEMA = 5;          // Datenformat-Version; ältere Daten werden beim Update automatisch umgewandelt
 
 function out($data, int $status = 200): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
@@ -229,7 +229,7 @@ $me = mine($s, $tokens);
 $perms = perms($s, $me, $isAdmin);
 $canAct = actable($s, $me);
 $need = ['addEvents' => 'termine', 'deleteEvent' => 'termine', 'updateEvent' => 'termine', 'createInvites' => 'einladen', 'deleteInvite' => 'einladen',
-  'deleteMember' => 'verwaltung', 'setRoles' => 'verwaltung', 'addTeam' => 'verwaltung', 'renameTeam' => 'verwaltung', 'deleteTeam' => 'verwaltung', 'restoreMerge' => 'verwaltung', 'mergeDuplicates' => 'termine', 'setMemberTeams' => 'termine'];
+  'deleteMember' => 'verwaltung', 'setRoles' => 'verwaltung', 'addTeam' => 'verwaltung', 'renameTeam' => 'verwaltung', 'deleteTeam' => 'verwaltung', 'restoreMerge' => 'verwaltung', 'mergeDuplicates' => 'termine', 'setMemberTeams' => 'termine', 'resetToken' => 'verwaltung', 'setGuardians' => 'verwaltung'];
 if (isset($need[$action]) && !in_array($need[$action], $perms, true)) { slow(); fail('Dafür fehlt dir die Berechtigung.', 403); }
 $result = ['ok' => true];
 
@@ -301,6 +301,18 @@ switch ($action) {
     break;
   case 'adminLogout':
     if ($sess !== '') unset($s['sessions'][th($sess)]);
+    break;
+  case 'resetToken':
+    // Neuer Zugangscode, z. B. bei neuem oder verlorenem Handy. Der alte Code gilt danach nicht mehr.
+    $mid = $in['memberId'] ?? null; if (!validId($mid) || !isset($s['members'][$mid])) fail('Dieses Mitglied gibt es nicht mehr.');
+    $token = bin2hex(random_bytes(16)); $s['members'][$mid]['tokenHash'] = th($token);
+    $result = ['ok' => true, 'token' => $token];
+    break;
+  case 'setGuardians':
+    $mid = $in['memberId'] ?? null; if (!validId($mid) || !isset($s['members'][$mid])) fail('Dieses Mitglied gibt es nicht mehr.');
+    $g = array_values(array_unique(array_filter(is_array($in['guardians'] ?? null) ? $in['guardians'] : [], fn($x) => is_string($x) && $x !== $mid && isset($s['members'][$x]))));
+    if (count($g) > 4) fail('Höchstens 4 Eltern je Kind.');
+    $s['members'][$mid]['guardians'] = $g;
     break;
   case 'setMemberTeams':
     $mid = $in['memberId'] ?? null; if (!validId($mid) || !isset($s['members'][$mid])) fail('Dieses Mitglied gibt es nicht mehr.');
