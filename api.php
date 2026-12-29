@@ -229,7 +229,7 @@ $me = mine($s, $tokens);
 $perms = perms($s, $me, $isAdmin);
 $canAct = actable($s, $me);
 $need = ['addEvents' => 'termine', 'deleteEvent' => 'termine', 'updateEvent' => 'termine', 'createInvites' => 'einladen', 'deleteInvite' => 'einladen',
-  'deleteMember' => 'verwaltung', 'setRoles' => 'verwaltung', 'addTeam' => 'verwaltung', 'renameTeam' => 'verwaltung', 'deleteTeam' => 'verwaltung', 'restoreMerge' => 'verwaltung', 'mergeDuplicates' => 'termine', 'setMemberTeams' => 'termine', 'resetToken' => 'verwaltung', 'setGuardians' => 'verwaltung'];
+  'deleteMember' => 'verwaltung', 'setRoles' => 'verwaltung', 'addTeam' => 'verwaltung', 'renameTeam' => 'verwaltung', 'deleteTeam' => 'verwaltung', 'restoreMerge' => 'verwaltung', 'mergeDuplicates' => 'termine', 'setMemberTeams' => 'termine', 'resetToken' => 'verwaltung', 'setGuardians' => 'verwaltung', 'editMember' => 'verwaltung'];
 if (isset($need[$action]) && !in_array($need[$action], $perms, true)) { slow(); fail('Dafür fehlt dir die Berechtigung.', 403); }
 $result = ['ok' => true];
 
@@ -243,11 +243,14 @@ switch ($action) {
     // Meldet ein angemeldetes Mitglied eine weitere Person als sein Kind an, wird es automatisch als Elternteil verknüpft.
     $parent = $in['asChildOf'] ?? null;
     if ($parent !== null && (!validId($parent) || !in_array($parent, $me, true))) fail('Nicht erlaubt.', 403);
+    $forChild = $s['invites'][$code]['forChild'] ?? null;
     unset($s['invites'][$code]);
     $token = bin2hex(random_bytes(16)); $id = newId();
     $s['members'][$id] = ['id' => $id, 'name' => $name, 'teams' => teamIds($s, $in['teams'] ?? []), 'tokenHash' => th($token), 'created' => time(),
       'roles' => [], 'player' => ($in['player'] ?? true) !== false, 'guardians' => $parent ? [$parent] : []];
-    $result = ['ok' => true, 'token' => $token, 'id' => $id];
+    // Einladung für ein Elternteil eines bestimmten Kindes: automatisch verknüpfen.
+    if ($forChild && isset($s['members'][$forChild]) && count($s['members'][$forChild]['guardians'] ?? []) < 4) $s['members'][$forChild]['guardians'][] = $id;
+    $result = ['ok' => true, 'token' => $token, 'id' => $id, 'linkedChild' => ($forChild && isset($s['members'][$forChild])) ? $s['members'][$forChild]['name'] : null];
     break;
   case 'updateMe':
     $id = $in['memberId'] ?? null; if (!validId($id) || !in_array($id, $canAct, true)) fail('Nicht erlaubt.', 403);
@@ -313,6 +316,24 @@ switch ($action) {
     $g = array_values(array_unique(array_filter(is_array($in['guardians'] ?? null) ? $in['guardians'] : [], fn($x) => is_string($x) && $x !== $mid && isset($s['members'][$x]))));
     if (count($g) > 4) fail('Höchstens 4 Eltern je Kind.');
     $s['members'][$mid]['guardians'] = $g;
+    break;
+  case 'editMember':
+    // Abteilungsleitung: Name, „spielt mit“, Eltern und Kinder eines Mitglieds korrigieren.
+    $mid = $in['memberId'] ?? null; if (!validId($mid) || !isset($s['members'][$mid])) fail('Dieses Mitglied gibt es nicht mehr.');
+    $name = str($in['name'] ?? '', 60); if (mb_strlen($name) < 2) fail('Bitte einen Namen eintragen.');
+    $ids = fn($a) => array_values(array_unique(array_filter(is_array($a) ? $a : [], fn($x) => is_string($x) && $x !== $mid && isset($s['members'][$x]))));
+    $g = $ids($in['guardians'] ?? []); $c = $ids($in['children'] ?? []);
+    if (array_intersect($g, $c)) fail('Eine Person kann nicht zugleich Elternteil und Kind sein.');
+    if (count($g) > 4) fail('Höchstens 4 Eltern je Kind.');
+    $s['members'][$mid]['name'] = $name;
+    if (array_key_exists('player', $in)) $s['members'][$mid]['player'] = $in['player'] !== false;
+    $s['members'][$mid]['guardians'] = $g;
+    foreach ($s['members'] as $k => $x) {
+      if ($k === $mid) continue;
+      $gs = array_values(array_diff($x['guardians'] ?? [], [$mid]));
+      if (in_array($k, $c, true)) { if (count($gs) >= 4) fail('Höchstens 4 Eltern je Kind.'); $gs[] = $mid; }
+      $s['members'][$k]['guardians'] = $gs;
+    }
     break;
   case 'setMemberTeams':
     $mid = $in['memberId'] ?? null; if (!validId($mid) || !isset($s['members'][$mid])) fail('Dieses Mitglied gibt es nicht mehr.');
@@ -386,9 +407,11 @@ switch ($action) {
     $n = (int)($in['count'] ?? 1); if ($n < 1 || $n > 50) fail('Bitte 1 bis 50 Codes.');
     if (count($s['invites']) + $n > 300) fail('Zu viele offene Codes. Bitte alte löschen.');
     $note = str($in['note'] ?? '', 40); $new = [];
+    $fc = $in['forChild'] ?? null;
+    if ($fc !== null && (!validId($fc) || !isset($s['members'][$fc]) || !in_array('verwaltung', $perms, true))) fail('Nicht erlaubt.', 403);
     for ($i = 0; $i < $n; $i++) {
       do { $c = newInvite(); } while (isset($s['invites'][$c]));
-      $s['invites'][$c] = ['code' => $c, 'note' => $note, 'created' => time(), 'expires' => time() + max(1, (int)$EINLADUNG_GUELTIG_TAGE) * 86400];
+      $s['invites'][$c] = ['code' => $c, 'note' => $note, 'created' => time(), 'expires' => time() + max(1, (int)$EINLADUNG_GUELTIG_TAGE) * 86400] + ($fc ? ['forChild' => $fc] : []);
       $new[] = $c;
     }
     $result = ['ok' => true, 'codes' => $new];
