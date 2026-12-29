@@ -90,3 +90,14 @@ TECHNIK
 PHP 7.4 oder neuer (in Plesk unter "PHP" einstellbar). Der Ordner "daten" muss
 beschreibbar sein (ist er in Plesk normalerweise automatisch).
 Sicherung: zusagen/daten/speicher.php ab und zu herunterladen.
+
+UMZUG AUF EINE NEUE ADRESSE (z. B. eigene Subdomain)
+
+- Neue Adresse einrichten, App-Dateien dorthin bereitstellen und config.php sowie
+  daten/speicher.php aus dem alten Ordner dorthin kopieren.
+- Im alten Ordner danach alles löschen und nur die drei Dateien aus "umzug/"
+  (index.html, admin.html, .htaccess) hochladen. In umzug/index.html steht oben ZIEL:
+  dort die neue Adresse eintragen. Wer die alte Adresse öffnet, landet auf der neuen
+  und bleibt angemeldet (die Zugänge werden im #-Teil der Adresse mitgegeben, der nie
+  an den Server geht). Einladungslinks mit ?code= funktionieren weiter.
+- Verwaltungs-Anmeldungen müssen sich auf der neuen Adresse einmal neu anmelden.

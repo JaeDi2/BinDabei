@@ -1,0 +1,5 @@
+# Alte Adresse /zusagen/: alles auf die Umzugsseite lenken, die die Anmeldung mitnimmt.
+DirectoryIndex index.html
+RewriteEngine On
+RewriteCond %{REQUEST_URI} !/index\.html$
+RewriteRule ^ index.html [L]

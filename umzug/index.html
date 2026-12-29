@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>Teamkabine ist umgezogen</title>
+<style>body{font:17px/1.5 system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;background:#9b0103;color:#fff;text-align:center}main{padding:24px;max-width:420px}a{color:#fdbd1d;font-weight:700}</style>
+</head><body><main>
+<h1>Die Teamkabine ist umgezogen</h1>
+<p>Du wirst gleich weitergeleitet. Deine Anmeldung nimmst du automatisch mit.</p>
+<p><a id="weiter" href="#">Weiter zur Teamkabine</a></p>
+</main>
+<script>
+// Diese Seite ersetzt nach dem Umzug den alten Ordner /zusagen/.
+// ZIEL: neue Adresse der Teamkabine, mit / am Ende.
+var ZIEL = 'https://teamkabine.rollhockey-falkensee.de/';
+(function () {
+  var t = [];
+  try { t = JSON.parse(localStorage.getItem('rhf-tokens') || '[]').filter(function (x) { return /^[a-f0-9]{32}$/.test(x); }); } catch (e) {}
+  var pfad = /admin\.html$/.test(location.pathname) ? 'admin.html' : '';
+  var url = ZIEL + pfad + location.search + (t.length ? '#umzug=' + t.join(',') : '');
+  document.getElementById('weiter').href = url;
+  location.replace(url);
+})();
+</script>
+</body></html>
