@@ -16,7 +16,7 @@ const STORE = __DIR__ . '/daten/speicher.php';
 const LOCK  = __DIR__ . '/daten/speicher.lock';
 const GUARD = "<?php exit; ?>\n";
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const APP_VERSION = '5.0';   // Programmversion (für automatisches Neuladen der Seite)
+const APP_VERSION = '5.1';   // Programmversion (für automatisches Neuladen der Seite)
 const SCHEMA = 5;          // Datenformat-Version; ältere Daten werden beim Update automatisch umgewandelt
 
 function out($data, int $status = 200): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
@@ -24,6 +24,7 @@ function fail(string $msg, int $status = 400): void { out(['fehler' => $msg], $s
 function str($v, int $max): string { return mb_substr(trim(preg_replace('/\s+/u', ' ', is_string($v) ? $v : '') ?? ''), 0, $max); }
 function newId(): string { return bin2hex(random_bytes(8)); }
 function validId($v): bool { return is_string($v) && preg_match('/^[a-f0-9]{16}$/', $v) === 1; }
+function hhmm($t) { return preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string)$t) ? (string)$t : ''; }
 function validDate($v): bool { return is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) === 1; }
 function th(string $t): string { return hash('sha256', 'rhf|' . $t); }
 function normInvite($v): string { return preg_replace('/[^A-Z0-9]/', '', strtoupper(is_string($v) ? $v : '')) ?? ''; }
@@ -345,14 +346,14 @@ switch ($action) {
       if (!is_array($e) || !validDate($e['date'] ?? null)) fail('Ungültiges Datum.');
       $id = newId();
       $s['events'][$id] = ['id' => $id, 'type' => str($e['type'] ?? 'Training', 20) ?: 'Training', 'teams' => teamIds($s, $e['teams'] ?? []),
-        'date' => $e['date'], 'time' => preg_match('/^\d{2}:\d{2}$/', (string)($e['time'] ?? '')) ? $e['time'] : '',
+        'date' => $e['date'], 'time' => hhmm($e['time'] ?? ''), 'meet' => hhmm($e['meet'] ?? ''), 'end' => hhmm($e['end'] ?? ''),
         'title' => str($e['title'] ?? '', 80), 'place' => str($e['place'] ?? '', 120), 'note' => str($e['note'] ?? '', 200)];
     }
     break;
   case 'updateEvent':
     $id = $in['id'] ?? null; if (!validId($id) || !isset($s['events'][$id])) fail('Diesen Termin gibt es nicht mehr.');
     $e = $s['events'][$id];
-    if (array_key_exists('time', $in)) $e['time'] = preg_match('/^\d{2}:\d{2}$/', (string)$in['time']) ? $in['time'] : '';
+    foreach (['time', 'meet', 'end'] as $k) if (array_key_exists($k, $in)) $e[$k] = hhmm($in[$k]);
     if (array_key_exists('date', $in) && validDate($in['date'])) $e['date'] = $in['date'];
     foreach (['title' => 80, 'place' => 120, 'note' => 200] as $k => $max) if (array_key_exists($k, $in)) $e[$k] = str($in[$k], $max);
     if (array_key_exists('cancelled', $in)) $e['cancelled'] = (bool)$in['cancelled'];

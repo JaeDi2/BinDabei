@@ -5,7 +5,7 @@ const WD=['So','Mo','Di','Mi','Do','Fr','Sa'],MO=['Jan','Feb','März','Apr','Mai
 const ST={ja:'Zusage',nein:'Absage',vielleicht:'Vielleicht'};
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
 let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f0-9]{32}$/.test(t))}catch(e){}
-const APPV='5.0';
+const APPV='5.1';
 // Verwaltungsmodus (./?verwaltung bzw. admin.html): eigene Anmeldung mit Benutzername + Passwort, getrennt vom Mitglieder-Zugang.
 const ADMIN=new URLSearchParams(location.search).has('verwaltung');
 const ss={get:k=>{try{return sessionStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch(e){}}};
@@ -123,7 +123,7 @@ function render(){
   $('#inv').innerHTML=invites.length?invites.map(i=>`<li><code>${esc(fmtCode(i.code))}</code><small>${i.note?esc(i.note)+' · ':''}gültig bis ${new Date(i.expires*1000).toLocaleDateString('de-DE')}</small><button class="ghost" data-copyinv="${esc(i.code)}">Kopieren</button><button class="ghost del" data-delinv="${esc(i.code)}">Löschen</button></li>`).join(''):'<li><small>Keine offenen Codes.</small></li>';
   $('#copy-inv').hidden=!invites.length;
   $('#adm-ev').innerHTML=[...events].sort((a,b)=>a.date.localeCompare(b.date)).filter(e=>pd(e.date)>=t0||showPast).map(e=>{const d=pd(e.date);return`<li class="mem" data-eid="${esc(e.id)}"><span>${WD[d.getDay()]} ${d.getDate()}. ${MO[d.getMonth()]} ${e.time?esc(e.time)+' ':''}· ${esc(e.title||e.type)}${tNames(e.teams).length?' · '+esc(tNames(e.teams).join(', ')):''}${e.cancelled?' · <b style="color:var(--no)">fällt aus</b>':''}</span><button class="ghost" data-editev>Ändern</button><button class="ghost del" data-delev="${esc(e.id)}">Löschen</button>
-    ${editEv===e.id?`<form class="grid evedit full" data-evedit style="flex-basis:100%"><label>Datum<input name="date" type="date" value="${esc(e.date)}"></label><label>Uhrzeit<input name="time" type="time" value="${esc(e.time||'')}"></label><label class="full">Titel<input name="title" maxlength="80" value="${esc(e.title||'')}"></label><label class="full">Ort<input name="place" maxlength="120" value="${esc(e.place||'')}"></label><label class="full">Hinweis<input name="note" maxlength="200" value="${esc(e.note||'')}"></label><label class="check full"><input type="checkbox" name="cancelled"${e.cancelled?' checked':''}> Termin fällt aus (bleibt sichtbar, Antworten sind gesperrt)</label><div class="btns full"><button class="pri" type="submit">Speichern</button><button class="ghost" type="button" data-editev>Abbrechen</button></div></form>`:''}</li>`}).join('')||'<li><span class="small">Keine kommenden Termine.</span></li>';
+    ${editEv===e.id?`<form class="grid evedit full" data-evedit style="flex-basis:100%"><label>Datum<input name="date" type="date" value="${esc(e.date)}"></label><div class="times full"><label>Treffen<input name="meet" type="time" value="${esc(e.meet||'')}"></label><label>Beginn<input name="time" type="time" value="${esc(e.time||'')}"></label><label>Ende<input name="end" type="time" value="${esc(e.end||'')}"></label></div><label class="full">Titel<input name="title" maxlength="80" value="${esc(e.title||'')}"></label><label class="full">Ort<input name="place" maxlength="120" value="${esc(e.place||'')}"></label><label class="full">Hinweis<input name="note" maxlength="200" value="${esc(e.note||'')}"></label><label class="check full"><input type="checkbox" name="cancelled"${e.cancelled?' checked':''}> Termin fällt aus (bleibt sichtbar, Antworten sind gesperrt)</label><div class="btns full"><button class="pri" type="submit">Speichern</button><button class="ghost" type="button" data-editev>Abbrechen</button></div></form>`:''}</li>`}).join('')||'<li><span class="small">Keine kommenden Termine.</span></li>';
   // Beteiligung der letzten 8 Wochen
   if(has('termine')){const from=new Date(t0);from.setDate(from.getDate()-56);const pastEv=events.filter(e=>!e.cancelled&&pd(e.date)<t0&&pd(e.date)>=from);
     const rows=members.filter(m=>m.player!==false).map(m=>{const mine=pastEv.filter(e=>rel_(e).some(r=>r.id===m.id));const yes=mine.filter(e=>answers.some(a=>a.eventId===e.id&&a.memberId===m.id&&a.status==='ja')).length;return{m,n:mine.length,yes}}).filter(r=>r.n).sort((a,b)=>b.yes/b.n-a.yes/a.n||String(a.m.name).localeCompare(String(b.m.name),'de'));
@@ -195,6 +195,7 @@ function card(e){
     <div class="tags"><span class="tag t-${esc(String(e.type).toLowerCase())}">${esc(e.type)}</span>${e.cancelled?'<span class="tag t-x">Fällt aus</span>':''}${u&&!e.cancelled?`<span class="when">${u}</span>`:''}</div>
     <h3>${esc(e.title||e.type)}</h3>
     <div class="meta">${[esc(tNames(et).join(', ')),place].filter(Boolean).join(' · ')}</div>
+    ${e.meet||e.end?`<div class="tm">${e.meet?`<span>Treffen <b>${esc(e.meet)}</b></span>`:''}${e.time?`<span>Beginn <b>${esc(e.time)}</b></span>`:''}${e.end?`<span>Ende <b>${esc(e.end)}</b></span>`:''}</div>`:''}
   </div>
   <div class="body">
     ${e.note?`<div class="note2">${esc(e.note)}</div>`:''}
@@ -214,9 +215,11 @@ function icsFor(list){
   const p=n=>String(n).padStart(2,'0'),x=t=>String(t||'').replace(/[\\,;]/g,m=>'\\'+m).replace(/\n/g,'\\n');
   const now=new Date(),stamp=`${now.getUTCFullYear()}${p(now.getUTCMonth()+1)}${p(now.getUTCDate())}T${p(now.getUTCHours())}${p(now.getUTCMinutes())}00Z`;
   const ev=list.map(e=>{const d=e.date.replace(/-/g,'');let a,b;
-    if(e.time){const [h,m]=e.time.split(':').map(Number),end=new Date(2000,0,1,h,m+(e.type==='Training'?90:120));a=`DTSTART;TZID=Europe/Berlin:${d}T${p(h)}${p(m)}00`;b=`DTEND;TZID=Europe/Berlin:${d}T${p(end.getHours())}${p(end.getMinutes())}00`}
+    const st=e.meet||e.time;
+    if(st){const [h,m]=st.split(':').map(Number);let eh,em;if(e.end&&e.end>st)[eh,em]=e.end.split(':').map(Number);else{const [bh,bm]=(e.time||st).split(':').map(Number),end=new Date(2000,0,1,bh,bm+(e.type==='Training'?90:120));eh=end.getHours();em=end.getMinutes()}
+      a=`DTSTART;TZID=Europe/Berlin:${d}T${p(h)}${p(m)}00`;b=`DTEND;TZID=Europe/Berlin:${d}T${p(eh)}${p(em)}00`}
     else{const n=pd(e.date);n.setDate(n.getDate()+1);a=`DTSTART;VALUE=DATE:${d}`;b=`DTEND;VALUE=DATE:${n.getFullYear()}${p(n.getMonth()+1)}${p(n.getDate())}`}
-    return['BEGIN:VEVENT',`UID:${e.id}@teamkabine`,`DTSTAMP:${stamp}`,a,b,`SUMMARY:${x((e.title||e.type)+(tNames(e.teams).length?' ('+tNames(e.teams).join(', ')+')':''))}`,e.place?`LOCATION:${x(e.place)}`:'',e.note?`DESCRIPTION:${x(e.note)}`:'','END:VEVENT'].filter(Boolean).join('\r\n')});
+    return['BEGIN:VEVENT',`UID:${e.id}@teamkabine`,`DTSTAMP:${stamp}`,a,b,`SUMMARY:${x((e.title||e.type)+(tNames(e.teams).length?' ('+tNames(e.teams).join(', ')+')':''))}`,e.place?`LOCATION:${x(e.place)}`:'',(e.note||e.meet)?`DESCRIPTION:${x([e.meet?'Treffen '+e.meet+(e.time?', Beginn '+e.time:''):'',e.note||''].filter(Boolean).join('\n'))}`:'','END:VEVENT'].filter(Boolean).join('\r\n')});
   const txt=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Teamkabine//DE','CALSCALE:GREGORIAN',...ev,'END:VCALENDAR'].join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/calendar'}));a.download=list.length===1?`termin-${list[0].date}.ics`:'teamkabine-termine.ics';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
 }
@@ -261,7 +264,7 @@ document.addEventListener('click',async ev=>{
   else if(b.hasAttribute('data-delbring'))confirmBtn(b,()=>act({action:'deleteBring',id:b.closest('[data-bring]').dataset.bring},'Eintrag gelöscht'),'Löschen?');
   else if(b.hasAttribute('data-remind')&&art){const e=events.find(x=>x.id===art.dataset.ev);if(!e)return;const d=pd(e.date),am=new Set(answers.filter(a=>a.eventId===e.id&&a.status).map(a=>a.memberId));
     const open=rel_(e).filter(m=>!am.has(m.id)).map(m=>m.name);
-    copy(`${e.title||e.type} am ${WD[d.getDay()]}, ${d.getDate()}. ${MO[d.getMonth()]}${e.time?' um '+e.time:''}${e.place?' ('+e.place+')':''}: Bitte in der Teamkabine zu- oder absagen! Noch offen: ${open.join(', ')}. ${location.origin+location.pathname.replace(/[^/]*$/,'')}`)}
+    copy(`${e.title||e.type} am ${WD[d.getDay()]}, ${d.getDate()}. ${MO[d.getMonth()]}${e.meet?' (Treffen '+e.meet+')':e.time?' um '+e.time:''}${e.place?' ('+e.place+')':''}: Bitte in der Teamkabine zu- oder absagen! Noch offen: ${open.join(', ')}. ${location.origin+location.pathname.replace(/[^/]*$/,'')}`)}
   else if(b.hasAttribute('data-ics')&&art){const e=events.find(x=>x.id===art.dataset.ev);if(e)icsFor([e])}
   else if(b.id==='ics-all'){const t0=today();icsFor(events.filter(e=>pd(e.date)>=t0&&visibleEv(e)).sort((a,b)=>a.date.localeCompare(b.date)))}
   else if(b.dataset.cout)act({action:'invCheckout',id:b.dataset.cout},'Als mitgenommen eingetragen');
@@ -315,7 +318,7 @@ document.addEventListener('submit',async ev=>{
   else if(f.id==='g-vs'){const v=$('#g-vscode').value,err=$('#gv-err');err.textContent='';
     try{await api({action:'checkAdmin'},{vs:v,sess:''});vs=v;ss.set('rhf-vs',vs);f.reset();await refresh();toast('Notfallzugang aktiv')}catch(e){err.textContent=e.msg}}
   else if(f.hasAttribute('data-evedit')){const g=k=>f.querySelector(`[name=${k}]`);const id=f.closest('[data-eid]').dataset.eid;editEv='';
-    act({action:'updateEvent',id,date:g('date').value,time:g('time').value,title:g('title').value.trim(),place:g('place').value.trim(),note:g('note').value.trim(),cancelled:g('cancelled').checked},'Termin geändert')}
+    act({action:'updateEvent',id,date:g('date').value,time:g('time').value,meet:g('meet').value,end:g('end').value,title:g('title').value.trim(),place:g('place').value.trim(),note:g('note').value.trim(),cancelled:g('cancelled').checked},'Termin geändert')}
   else if(f.hasAttribute('data-offer')){const art=f.closest('[data-ev]'),g=k=>f.querySelector(`[name=${k}]`);
     act({action:'offerRide',eventId:art.dataset.ev,driverId:g('drv')?g('drv').value:myIds[0],seats:+g('seats').value,time:g('time').value,from:g('from').value.trim(),note:g('note').value.trim()},'Fahrt eingetragen, danke!')}
   else if(f.hasAttribute('data-addb')){const art=f.closest('[data-ev]'),g=k=>f.querySelector(`[name=${k}]`);
@@ -333,7 +336,7 @@ document.addEventListener('submit',async ev=>{
   else if(f.id==='f-team'){const r=await act({action:'addTeam',name:$('#t-name').value.trim()},'Mannschaft angelegt');if(r)$('#t-name').value=''}
   else if(f.id==='f-inv'){const j=await act({action:'createInvites',count:+$('#i-n').value,note:$('#i-note').value.trim()});if(j)toast(j.codes.length+(j.codes.length>1?' Codes erzeugt':' Code erzeugt'))}
   else if(f.id==='f-ev'){
-    const base={type:$('#e-type').value,teams:tPicked(f),time:$('#e-time').value,title:$('#e-title').value.trim(),place:$('#e-place').value.trim(),note:$('#e-note').value.trim()};
+    const base={type:$('#e-type').value,teams:tPicked(f),time:$('#e-time').value,meet:$('#e-meet').value,end:$('#e-end').value,title:$('#e-title').value.trim(),place:$('#e-place').value.trim(),note:$('#e-note').value.trim()};
     const d0=pd($('#e-date').value),rep=+$('#e-rep').value,list=[];
     for(let i=0;i<=rep;i++){const d=new Date(d0);d.setDate(d.getDate()+7*i);list.push({...base,date:ymd(d)})}
     act({action:'addEvents',events:list},rep?(rep+1)+' Termine gespeichert':'Termin gespeichert');$('#e-title').value='';$('#e-note').value='';

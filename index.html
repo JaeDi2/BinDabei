@@ -134,6 +134,8 @@ label.check input{width:20px;height:20px;min-height:0;margin:2px 0 0;flex:none;a
 .stat .bar2{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.stat .bar2 i{display:block;height:100%;background:var(--yes)}
 .stat b{text-align:right}
 .ev.cancel h3{text-decoration:line-through;color:var(--mute)}.tag.t-x{background:var(--no);color:#fff}
+.times{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.times label{min-width:0}.times input{width:100%;min-width:0;padding-left:8px;padding-right:6px}
+.ev .tm{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:14px;color:var(--mute)}.ev .tm b{color:var(--ink,inherit);font-weight:600}
 .evedit{background:var(--bg);border-radius:12px;padding:12px;margin:6px 0}
 .co{background:var(--bg);border-radius:12px;padding:12px}.co:empty{display:none}.co .warn{background:var(--warn);border-radius:10px;padding:8px 10px;font-size:14px;margin:8px 0}
 .itab .nm .out{display:block;font-size:12px;color:var(--may)}
@@ -375,11 +377,11 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
       <form id="f-ev" class="grid">
         <label>Art<select id="e-type"><option>Training</option><option>Spiel</option><option>Turnier</option><option>Sonstiges</option></select></label>
         <label>Datum<input id="e-date" type="date" required></label>
-        <label>Uhrzeit<input id="e-time" type="time"></label>
+        <div class="times full"><label>Treffen<input id="e-meet" type="time"></label><label>Beginn<input id="e-time" type="time"></label><label>Ende<input id="e-end" type="time"></label></div>
         <fieldset class="tms full" id="e-teams"><legend>Für welche Mannschaften? (keine Auswahl = alle)</legend><div></div></fieldset>
         <label class="full">Titel (optional)<input id="e-title" maxlength="80" placeholder="z. B. Heimspiel gegen …"></label>
         <label class="full">Ort<input id="e-place" maxlength="120" placeholder="Halle, Adresse"></label>
-        <label class="full">Hinweis<input id="e-note" maxlength="200" placeholder="z. B. Treffpunkt 30 Minuten vorher"></label>
+        <label class="full">Hinweis<input id="e-note" maxlength="200" placeholder="z. B. Treffpunkt am Parkplatz, Trikots mitbringen"></label>
         <label>Wöchentlich wiederholen<select id="e-rep"><option value="0">nein</option><option value="3">4 Termine</option><option value="7">8 Termine</option><option value="11">12 Termine</option><option value="25">26 Termine</option></select></label>
         <label style="justify-content:end"><button class="pri" type="submit">Termin speichern</button></label>
       </form>
@@ -419,6 +421,6 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
   
 </div></main>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js?v=5.0"></script>
+<script src="app.js?v=5.1"></script>
 </body>
 </html>
