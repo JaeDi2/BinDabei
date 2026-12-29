@@ -3,3 +3,4 @@ config.php
 daten/speicher*
 daten/sicherung*
 daten/*.tmp
+daten/sperre*

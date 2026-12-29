@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Teamkabine</title>
 <meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="theme-color" content="#9b0103">
 <link rel="icon" type="image/png" href="bilder/favicon.png">
 <link rel="apple-touch-icon" href="bilder/apple-touch-icon.png">
@@ -379,6 +381,9 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
       <p class="small">Zeile antippen zum Bearbeiten. ✓ = mit einem Mitglied der App verknüpft.</p>
       <div id="inv-list"></div>
     </section>
+    <section class="adm">
+      <details id="inv-log-box"><summary><b>Änderungsprotokoll</b> <span class="small">(letzte 100, wird nach 180 Tagen gelöscht)</span></summary><ul class="rows" id="inv-log"></ul></details>
+    </section>
   </div>
   <div id="v-adm" data-v="adm" hidden>
     <nav class="subnav" id="adm-sub" aria-label="Bereiche der Verwaltung"></nav>
@@ -455,6 +460,6 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
   
 </div></main>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js?v=5.16"></script>
+<script src="app.js?v=5.17"></script>
 </body>
 </html>

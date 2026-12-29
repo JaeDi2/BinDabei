@@ -8,14 +8,15 @@ let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f
 // Umzug von der alten Adresse: umzug/index.html gibt die Zugänge im #-Teil der Adresse mit (wird nie an den Server geschickt).
 if(location.hash.startsWith('#umzug=')){const add=decodeURIComponent(location.hash.slice(7)).split(',').filter(t=>/^[a-f0-9]{32}$/.test(t));
   tokens=[...new Set([...tokens,...add])];ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
-const APPV='5.16';
+const APPV='5.17';
 // Verwaltungsmodus (./?verwaltung bzw. admin.html): eigene Anmeldung mit Benutzername + Passwort, getrennt vom Mitglieder-Zugang.
 const ADMIN=new URLSearchParams(location.search).has('verwaltung');
+try{sessionStorage.removeItem('rhf-vs')}catch(e){} // früher lag hier der Notfallcode; jetzt nur noch eine befristete Sitzung
 const ss={get:k=>{try{return sessionStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch(e){}}};
 let sess=ADMIN?ss.get('rhf-sess'):'';
 const setClub=c=>{if(!c)return;$('#club').textContent=c;document.title='Teamkabine · '+c};
 const ROLE_L={vorstand:'Abteilungsleitung',trainer:'Trainer',material:'Material'};
-let teamsAll=[],teamSet=false,vs=ADMIN?ss.get('rhf-vs'):'',loginUsers={},sessMember='',myInv=[],invItems=[],rides=[],bring=[],openX={},invF={cat:'',size:'',asg:'',loc:'',cond:'',q:'',old:false},invEdit=null,me=ls.get('rhf-me'),myIds=[],events=[],members=[],answers=[],invites=[],admin=false,perms=[],actAs=[],rolesAll=['vorstand','trainer','material'],showPast=false,team='',loaded=false,view='list',shown={};
+let teamsAll=[],teamSet=false,vs='',loginUsers={},sessMember='',myInv=[],invItems=[],rides=[],bring=[],openX={},invF={cat:'',size:'',asg:'',loc:'',cond:'',q:'',old:false},invEdit=null,me=ls.get('rhf-me'),myIds=[],events=[],members=[],answers=[],invites=[],admin=false,perms=[],actAs=[],rolesAll=['vorstand','trainer','material'],showPast=false,team='',loaded=false,view='list',shown={};
 const saveTokens=()=>ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');
 const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
 const today=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
@@ -157,7 +158,7 @@ function render(){
       return`<form class="evedit grid" data-mparform style="flex-basis:100%"><label class="full">Name<input data-n value="${esc(m.name)}" maxlength="60" required></label>
       <label class="check full"><input type="checkbox" data-pl${m.player!==false?' checked':''}> Spielt selbst mit (Haken raus bei Eltern, Fahrern, Betreuern)</label>
       <fieldset class="tms full" data-c><legend>Ist Elternteil von (darf für diese Kinder zu- und absagen)</legend><div style="max-height:220px;overflow:auto">${box(others.sort((a,b)=>(a.player===false)-(b.player===false)||String(a.name).localeCompare(String(b.name),'de')),kidsOf)}</div></fieldset>
-      <fieldset class="tms full" data-g><legend>Hat als Eltern (diese dürfen für die Person zu- und absagen)</legend><div style="max-height:220px;overflow:auto">${box(others.sort((a,b)=>(a.player!==false)-(b.player!==false)||String(a.name).localeCompare(String(b.name),'de')),m.guardians||[])}</div></fieldset>
+      <fieldset class="tms full" data-pg><legend>Hat als Eltern (diese dürfen für die Person zu- und absagen)</legend><div style="max-height:220px;overflow:auto">${box(others.sort((a,b)=>(a.player!==false)-(b.player!==false)||String(a.name).localeCompare(String(b.name),'de')),m.guardians||[])}</div></fieldset>
       <div class="btns full"><button class="pri" type="submit">Speichern</button><button class="ghost" type="button" data-mpar>Abbrechen</button></div></form>`})():''}
     ${newTok.id===m.id?`<div class="evedit" style="flex-basis:100%"><b>Neuer Zugangscode für ${esc(m.name)}</b><p class="small" style="margin:4px 0">Der alte Code gilt nicht mehr. Schick diese Nachricht an ${esc(m.name.split(' ')[0])} oder die Eltern. Wer auf den Link tippt, ist sofort angemeldet.</p><textarea id="tok-text" rows="6" style="width:100%" readonly>${esc(newTok.text)}</textarea><div class="btns"><button class="pri" type="button" id="tok-copy">Kopieren</button><a class="ghost btnlink" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(newTok.text)}">In WhatsApp öffnen</a><button class="ghost" type="button" id="tok-close">Fertig</button></div></div>`:''}
     ${editMem===m.id?`<form class="evedit" data-mtform style="flex-basis:100%"><fieldset class="tms"><legend>Mannschaften von ${esc(m.name)}</legend><div>${teamsAll.length?teamsAll.map(t=>`<label><input type="checkbox" value="${esc(t.id)}"${(m.teams||[]).includes(t.id)?' checked':''}>${esc(t.name)}</label>`).join(''):'<span class="small">Noch keine Mannschaften angelegt.</span>'}</div></fieldset><div class="btns"><button class="pri" type="submit">Speichern</button><button class="ghost" type="button" data-mteams>Abbrechen</button></div></form>`:''}</li>`}).join('')||'<li><span>Noch hat sich niemand angemeldet.</span></li>';
@@ -246,11 +247,14 @@ function icsFor(list){
   const now=new Date(),stamp=`${now.getUTCFullYear()}${p(now.getUTCMonth()+1)}${p(now.getUTCDate())}T${p(now.getUTCHours())}${p(now.getUTCMinutes())}00Z`;
   const ev=list.map(e=>{const d=e.date.replace(/-/g,'');let a,b;
     const st=e.meet||e.time;
-    if(st){const [h,m]=st.split(':').map(Number);let eh,em;if(e.end&&e.end>st)[eh,em]=e.end.split(':').map(Number);else{const [bh,bm]=(e.time||st).split(':').map(Number),end=new Date(2000,0,1,bh,bm+(e.type==='Training'?90:120));eh=end.getHours();em=end.getMinutes()}
-      a=`DTSTART;TZID=Europe/Berlin:${d}T${p(h)}${p(m)}00`;b=`DTEND;TZID=Europe/Berlin:${d}T${p(eh)}${p(em)}00`}
+    if(st){const at=t=>{const [h,m]=t.split(':').map(Number),x=pd(e.date);x.setHours(h,m,0,0);return x},f=x=>`${x.getFullYear()}${p(x.getMonth()+1)}${p(x.getDate())}T${p(x.getHours())}${p(x.getMinutes())}00`;
+      const s0=at(st);let en;if(e.end){en=at(e.end);if(en<=s0)en.setDate(en.getDate()+1)}else{en=at(e.time||st);en.setMinutes(en.getMinutes()+(e.type==='Training'?90:120))}
+      // Ende über Mitternacht landet so automatisch am Folgetag
+      a=`DTSTART;TZID=Europe/Berlin:${f(s0)}`;b=`DTEND;TZID=Europe/Berlin:${f(en)}`}
     else{const n=pd(e.date);n.setDate(n.getDate()+1);a=`DTSTART;VALUE=DATE:${d}`;b=`DTEND;VALUE=DATE:${n.getFullYear()}${p(n.getMonth()+1)}${p(n.getDate())}`}
     return['BEGIN:VEVENT',`UID:${e.id}@teamkabine`,`DTSTAMP:${stamp}`,a,b,`SUMMARY:${x((e.title||e.type)+(tNames(e.teams).length?' ('+tNames(e.teams).join(', ')+')':''))}`,e.place?`LOCATION:${x(e.place)}`:'',(e.note||e.meet)?`DESCRIPTION:${x([e.meet?'Treffen '+e.meet+(e.time?', Beginn '+e.time:''):'',e.note||''].filter(Boolean).join('\n'))}`:'','END:VEVENT'].filter(Boolean).join('\r\n')});
-  const txt=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Teamkabine//DE','CALSCALE:GREGORIAN',...ev,'END:VCALENDAR'].join('\r\n');
+  const tz=['BEGIN:VTIMEZONE','TZID:Europe/Berlin','BEGIN:DAYLIGHT','TZOFFSETFROM:+0100','TZOFFSETTO:+0200','TZNAME:CEST','DTSTART:19700329T020000','RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU','END:DAYLIGHT','BEGIN:STANDARD','TZOFFSETFROM:+0200','TZOFFSETTO:+0100','TZNAME:CET','DTSTART:19701025T030000','RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU','END:STANDARD','END:VTIMEZONE'];
+  const txt=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Teamkabine//DE','CALSCALE:GREGORIAN',...tz,...ev,'END:VCALENDAR'].join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'text/calendar'}));a.download=list.length===1?`termin-${list[0].date}.ics`:'teamkabine-termine.ics';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
 }
 let busy=false;
@@ -315,7 +319,7 @@ document.addEventListener('click',async ev=>{
   else if(b.id==='dup-merge'){confirmBtn(b,async()=>{const j=await act({action:'mergeDuplicates',apply:true});if(j)toast(j.merged+' doppelte Termine zusammengeführt')},'Wirklich zusammenführen?')}
   else if(b.hasAttribute('data-mpar')){const id=b.closest('[data-rmid]').dataset.rmid;editPar=editPar===id?'':id;render()}
   else if(b.hasAttribute('data-mtok')){const id=b.closest('[data-rmid]').dataset.rmid,m=members.find(x=>x.id===id);confirmBtn(b,async()=>{const j=await act({action:'resetToken',memberId:id});if(!j)return;
-    const url=location.origin+location.pathname.replace(/[^/]*$/,'');newTok={id,text:`Dein neuer Zugang zur Teamkabine (${m.name}):\n${url}#umzug=${j.token}\n\nEinfach auf den Link tippen, dann bist du angemeldet. Alternativ auf der Seite „Schon angemeldet“ wählen und diesen Zugangscode eingeben:\n${j.token}\n\nBitte nicht weitergeben.`};render()},'Alter Code wird ungültig. Sicher?')}
+    const url=location.origin+location.pathname.replace(/[^/]*$/,'');const bis=new Date(j.expires*1000).toLocaleDateString('de-DE');newTok={id,text:`Dein neuer Zugang zur Teamkabine (${m.name}):\n${url}#anmelden=${fmtCode(j.code)}\n\nEinfach auf den Link tippen, dann bist du angemeldet. Alternativ auf der Seite „Schon angemeldet“ diesen Code eingeben: ${fmtCode(j.code)}\n\nDer Link gilt nur einmal und bis zum ${bis}. Bitte nicht weitergeben.`};render()},'Alter Code wird ungültig. Sicher?')}
   else if(b.id==='tok-copy')copy($('#tok-text').value);
   else if(b.id==='tok-close'){newTok={};render()}
   else if(b.hasAttribute('data-mteams')){const id=b.closest('[data-rmid]').dataset.rmid;editMem=editMem===id?'':id;render()}
@@ -365,10 +369,12 @@ document.addEventListener('submit',async ev=>{
     if(await register($('#r2-code').value,$('#r2-name').value.trim(),tPicked(f),$('#r2-err'),{asChildOf})){f.reset();tBoxes('#r2-teams',[])}}
   else if(f.id==='f-link'){$('#l-err').textContent='';try{await api({action:'linkChild',parentId:$('#l-parent').value||myIds[0],childToken:$('#l-code').value.trim()});f.reset();toast('Kind verknüpft');refresh()}catch(e){$('#l-err').textContent=e.msg}}
   else if(f.id==='g-token'){const t=$('#t-code').value.trim().toLowerCase();$('#t-err').textContent='';
+    // Kurzer Einmal-Code aus einem Anmeldelink (z. B. AB12-CD34)?
+    if(/^[a-z0-9]{4}-?[a-z0-9]{4}$/.test(t)){try{await redeem(t)}catch(e){$('#t-err').textContent=e.msg}return}
     try{const j=await api(null,{tokens:[t],vs:''});if(!(j.me||[]).length)throw{msg:'Code unbekannt.'};if(!tokens.includes(t))tokens.push(t);saveTokens();refresh()}catch(e){$('#t-err').textContent=e.status===401?'Diesen Zugangscode gibt es nicht.':e.msg}}
   else if(f.id==='g-vs'){const v=$('#g-vscode').value,err=$('#gv-err');err.textContent='';
-    try{await api({action:'checkAdmin'},{vs:v,sess:''});vs=v;ss.set('rhf-vs',vs);f.reset();await refresh();toast('Notfallzugang aktiv')}catch(e){err.textContent=e.msg}}
-  else if(f.hasAttribute('data-mparform')){const id=f.closest('[data-rmid]').dataset.rmid;editPar='';const pick=sel=>[...f.querySelectorAll(sel+' input:checked')].map(i=>i.value);act({action:'editMember',memberId:id,name:f.querySelector('[data-n]').value.trim(),player:f.querySelector('[data-pl]').checked,guardians:pick('[data-g]'),children:pick('[data-c]')},'Gespeichert')}
+    try{const j=await api({action:'checkAdmin'},{vs:v,sess:''});sess=j.session;ss.set('rhf-sess',sess);f.reset();await refresh();toast('Notfallzugang aktiv')}catch(e){err.textContent=e.msg}}
+  else if(f.hasAttribute('data-mparform')){const id=f.closest('[data-rmid]').dataset.rmid;editPar='';const pick=sel=>[...f.querySelectorAll(sel+' input:checked')].map(i=>i.value);act({action:'editMember',memberId:id,name:f.querySelector('[data-n]').value.trim(),player:f.querySelector('[data-pl]').checked,guardians:pick('[data-pg]'),children:pick('[data-c]')},'Gespeichert')}
   else if(f.hasAttribute('data-mtform')){const id=f.closest('[data-rmid]').dataset.rmid;editMem='';act({action:'setMemberTeams',memberId:id,teams:tPicked(f)},'Mannschaften gespeichert')}
   else if(f.hasAttribute('data-evedit')){const g=k=>f.querySelector(`[name=${k}]`);const id=f.closest('[data-eid]').dataset.eid;editEv='';
     act({action:'updateEvent',id,type:g('type').value,teams:tPicked(f),date:g('date').value,time:g('time').value,meet:g('meet').value,end:g('end').value,title:g('title').value.trim(),place:g('place').value.trim(),note:g('note').value.trim(),cancelled:g('cancelled').checked},'Termin geändert')}
@@ -418,9 +424,15 @@ $('#e-date').value=ymd(today());
 function waSync(){$('#wa-kind [data-vw]').hidden=$('#wa-kind [data-vw]').disabled=!perms.includes('verwaltung');if($('#wa-kind').value==='tr'&&!perms.includes('verwaltung'))$('#wa-kind').value='pl';const k=$('#wa-kind').value;$('#wa-kids-wrap').hidden=k!=='fam';$('#wa-child-wrap').hidden=k!=='par'||!perms.includes('verwaltung');if(k==='par'&&perms.includes('verwaltung'))$('#wa-child').innerHTML='<option value="">(später selbst verknüpfen)</option>'+[...members].filter(m=>m.player!==false).sort((a,b)=>String(a.name).localeCompare(String(b.name),'de')).map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}
 $('#wa-kind').addEventListener('change',waSync);
 $('#r-player').addEventListener('change',()=>{$('#r-name').placeholder=$('#r-player').checked?'Dein Name (so sehen ihn die anderen)':'Dein eigener Name, nicht der deines Kindes'});
-const inv=new URLSearchParams(location.search).get('code');if(inv)$('#r-code').value=inv;
-refresh();
-setInterval(()=>{if(loaded&&!document.hidden&&!busy&&!document.activeElement?.matches('input,select'))refresh()},30000);
+// Einladungscode aus dem Link übernehmen und sofort aus der Adresszeile entfernen (nicht in Verlauf, Lesezeichen, Screenshots).
+const qp=new URLSearchParams(location.search),inv=qp.get('code');if(inv){$('#r-code').value=inv;qp.delete('code');try{history.replaceState(null,'',location.pathname+(qp.toString()?'?'+qp:'')+location.hash)}catch(e){}}
+async function redeem(code){const j=await api({action:'redeemHandover',code},{tokens:[],vs:''});tokens=[...new Set([...tokens,j.token])];saveTokens();toast('Angemeldet');await refresh()}
+// Einmal-Anmeldelink (#anmelden=CODE, der #-Teil geht nie an den Server)
+if(location.hash.startsWith('#anmelden=')){const c=decodeURIComponent(location.hash.slice(10));try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  redeem(c).catch(e=>{refresh().then(()=>toast(e.msg||'Anmeldelink ungültig'))})}
+else refresh();
+// Alle 60 Sekunden auffrischen, nur wenn die Seite sichtbar ist; beim Zurückkehren sofort.
+setInterval(()=>{if(loaded&&!document.hidden&&!busy&&!document.activeElement?.matches('input,select'))refresh()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&loaded)refresh()});
 
 let impRows=[];
@@ -448,7 +460,10 @@ function readImport(file){
 // ---- Material (Inventar) ----
 const COND=['neu','gut','gebraucht','defekt'];
 const invWho=(i,byId)=>i.assignedMemberId?((byId[i.assignedMemberId]||{}).name||''):(i.assignedName||'');
-async function loadInv(){try{const j=await api(null,{url:'inventory-api.php'});invItems=j.inventory||[];renderInv()}catch(e){$('#inv-list').innerHTML=`<li><small>${esc(e.msg)}</small></li>`}}
+let invLogs=[];
+const LOG_L={create:'angelegt',update:'geändert',retire:'ausgemustert',restore:'wieder aufgenommen',checkout:'mitgenommen',return:'zurückgegeben',import:'Liste importiert'};
+function renderInvLog(){const byId=Object.fromEntries(members.map(m=>[m.id,m.name]));$('#inv-log').innerHTML=invLogs.length?invLogs.map(l=>`<li><small>${esc(new Date(l.at*1000).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'}))} · ${esc(l.by==='notfall'?'Notfallzugang':(byId[l.by]||(l.by?'gelöschtes Mitglied':'unbekannt')))}</small><span>${l.nr?'<b>'+esc(l.nr)+'</b> ':''}${esc(LOG_L[l.act]||l.act)}${l.note?' · '+esc(l.note):''}</span></li>`).join(''):'<li><small>Noch keine Einträge.</small></li>'}
+async function loadInv(){try{const j=await api(null,{url:'inventory-api.php'});invItems=j.inventory||[];invLogs=j.log||[];renderInv();renderInvLog()}catch(e){$('#inv-list').innerHTML=`<li><small>${esc(e.msg)}</small></li>`}}
 async function invAct(body,ok,close){
   if(busy)return false;busy=true;$('#item-err').textContent='';
   try{await api(body,{url:'inventory-api.php'});toast(ok);if(close!==false)invEdit=null;await loadInv();return true}

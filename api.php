@@ -4,8 +4,11 @@ declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: no-referrer');
+header('X-Frame-Options: DENY');
 if (!is_file(__DIR__ . '/config.php')) { http_response_code(503); echo json_encode(['fehler' => 'config.php fehlt. Bitte config.example.php kopieren, in config.php umbenennen und den Notfallcode (Variable $VORSTANDSCODE) eintragen.'], JSON_UNESCAPED_UNICODE); exit; }
 require __DIR__ . '/config.php';
+require __DIR__ . '/sperre.php';
 // Standardwerte, falls eine ältere config.php diese Einstellungen noch nicht enthält
 $VORSTANDSCODE = $VORSTANDSCODE ?? '';
 $VEREINSNAME = str($VEREINSNAME ?? 'Rollhockey Falkensee', 60);
@@ -16,7 +19,7 @@ const STORE = __DIR__ . '/daten/speicher.php';
 const LOCK  = __DIR__ . '/daten/speicher.lock';
 const GUARD = "<?php exit; ?>\n";
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const APP_VERSION = '5.16';   // Programmversion (für automatisches Neuladen der Seite)
+const APP_VERSION = '5.17';   // Programmversion (für automatisches Neuladen der Seite)
 const SCHEMA = 5;          // Datenformat-Version; ältere Daten werden beim Update automatisch umgewandelt
 
 function out($data, int $status = 200): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
@@ -99,6 +102,7 @@ function prune(array &$s, int $keepDays): void {
   $now = time();
   foreach ($s['invites'] as $k => $i) if (($i['expires'] ?? 0) < $now) unset($s['invites'][$k]);
   foreach ($s['sessions'] as $k => $x) if (($x['expires'] ?? 0) < $now) unset($s['sessions'][$k]);
+  foreach ($s['handovers'] ?? [] as $k => $x) if (($x['expires'] ?? 0) < $now) unset($s['handovers'][$k]);
   foreach ($s['loginFails'] as $k => $x) if (($x['until'] ?? 0) < $now && ($x['at'] ?? 0) < $now - 3600) unset($s['loginFails'][$k]);
   if ($keepDays <= 0) return;
   $cut = date('Y-m-d', $now - $keepDays * 86400);
@@ -128,7 +132,10 @@ if (($_GET['action'] ?? '') === 'teams') out(['teams' => sortedTeams(load()), 'v
 // Wer fragt? Persönliche Zugänge (mehrere pro Gerät möglich, z. B. Eltern für Kinder) und/oder Vorstandscode.
 $tokens = array_slice(array_values(array_filter(array_map('trim', explode(',', (string)($_SERVER['HTTP_X_ZUGANG'] ?? ''))), fn($t) => preg_match('/^[a-f0-9]{32}$/', $t) === 1)), 0, 10);
 $vs = (string)($_SERVER['HTTP_X_VORSTANDSCODE'] ?? '');
+// Gemeinsame Versuchssperre (sperre.php): nach 10 falschen Codes von einem Anschluss 15 Minuten Pause.
+if ($vs !== '' && ($rest = sperreRest((string)$VORSTANDSCODE)) > 0) fail(sperreMeldung($rest), 429);
 $isAdmin = $vs !== '' && hash_equals((string)$VORSTANDSCODE, $vs);
+if ($vs !== '' && !$isAdmin) sperreFehler((string)$VORSTANDSCODE);
 // Sitzung der Verwaltungs-Anmeldung (admin.html): Benutzername + Passwort eines Mitglieds mit Rolle.
 $sess = (string)($_SERVER['HTTP_X_SITZUNG'] ?? '');
 if (preg_match('/^[a-f0-9]{64}$/', $sess) !== 1) $sess = '';
@@ -146,6 +153,11 @@ function sessIds(array $s): array {
   if ($sess !== '' && ($x = $s['sessions'][th($sess)] ?? null) && ($x['expires'] ?? 0) > time()
       && isset($s['members'][$x['memberId']]) && ($s['members'][$x['memberId']]['roles'] ?? [])) return [$x['memberId']];
   return [];
+}
+// Befristete Sitzung nach Eingabe des Notfallcodes (der Code selbst bleibt nicht im Browser).
+function notfallSess(array $s): bool {
+  global $sess;
+  return $sess !== '' && ($x = $s['sessions'][th($sess)] ?? null) && !empty($x['notfall']) && ($x['expires'] ?? 0) > time();
 }
 function mine(array $s, array $tokens): array {
   return array_values(array_unique(array_merge(array_values(array_filter(mineMap($s, $tokens))), sessIds($s))));
@@ -194,7 +206,7 @@ function removeMember(array &$s, string $id): void {
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($method === 'GET') {
-  $s = load(); $me = mine($s, $tokens);
+  $s = load(); $me = mine($s, $tokens); $isAdmin = $isAdmin || notfallSess($s);
   if (!$me && !$isAdmin) { if ($tokens) slow(); fail('Nicht angemeldet.', 401); }
   $perms = perms($s, $me, $isAdmin);
   $res = ['version' => APP_VERSION, 'teams' => sortedTeams($s), 'events' => array_values($s['events']), 'members' => publicMembers($s),
@@ -215,15 +227,18 @@ if ($method === 'GET') {
 }
 if ($method !== 'POST') fail('Nicht erlaubt.', 405);
 
-$in = json_decode((string)file_get_contents('php://input'), true);
+// Anfragegröße begrenzen: 8 MB (Wiederherstellung aus Sicherung), sonst reichen wenige KB.
+$rawIn = (string)file_get_contents('php://input', false, null, 0, 8 * 1024 * 1024 + 1);
+if (strlen($rawIn) > 8 * 1024 * 1024) fail('Die Anfrage ist zu groß.', 413);
+$in = json_decode($rawIn, true);
 if (!is_array($in)) fail('Ungültige Anfrage.');
 $action = (string)($in['action'] ?? '');
-if ($action === 'checkAdmin') { if (!$isAdmin) fail('Falscher Notfallcode.', 403); out(['admin' => true]); }
 if ($action === 'register' && $tokens === [] && isset($in['asChildOf'])) fail('Nicht erlaubt.', 403);
 
 $lock = fopen(LOCK, 'c');
 if (!$lock || !flock($lock, LOCK_EX)) fail('Speicher ist gerade belegt. Bitte erneut versuchen.', 503);
 $s = load();
+$isAdmin = $isAdmin || notfallSess($s);
 prune($s, (int)$AUFBEWAHRUNG_TAGE);
 $me = mine($s, $tokens);
 $perms = perms($s, $me, $isAdmin);
@@ -289,19 +304,39 @@ switch ($action) {
     break;
   case 'adminLogin':
     $user = loginName($in['user'] ?? ''); $pw = (string)($in['password'] ?? '');
-    $f = $s['loginFails'][$user] ?? ['n' => 0, 'until' => 0, 'at' => 0];
+    // Sperre je Benutzername UND Anschluss: Fremde können so niemanden aussperren. Dazu die gemeinsame Sperre je Anschluss.
+    if (($rest = sperreRest((string)$VORSTANDSCODE)) > 0) fail(sperreMeldung($rest), 429);
+    $fk = $user . '|' . sperreKey((string)$VORSTANDSCODE);
+    $f = $s['loginFails'][$fk] ?? ['n' => 0, 'until' => 0, 'at' => 0];
     if ($user !== '' && ($f['until'] ?? 0) > time()) { save($s); fail('Zu viele Fehlversuche. Bitte in ' . ceil(($f['until'] - time()) / 60) . ' Minuten erneut versuchen.', 429); }
     $hit = null;
     foreach ($s['members'] as $m) if ($user !== '' && ($m['login']['user'] ?? '') === $user) $hit = $m;
     $okPw = $hit && password_verify($pw, $hit['login']['hash']);
     if (!$okPw || !($hit['roles'] ?? [])) {
-      if ($user !== '') { $f['n'] = ($f['n'] ?? 0) + 1; $f['at'] = time(); if ($f['n'] >= 5) { $f['until'] = time() + 15 * 60; $f['n'] = 0; } $s['loginFails'][$user] = $f; save($s); }
+      if ($user !== '') { $f['n'] = ($f['n'] ?? 0) + 1; $f['at'] = time(); if ($f['n'] >= 5) { $f['until'] = time() + 15 * 60; $f['n'] = 0; } $s['loginFails'][$fk] = $f; save($s); }
+      sperreFehler((string)$VORSTANDSCODE);
       slow(); fail($okPw ? 'Du hast keine Verwaltungsrolle mehr.' : 'Benutzername oder Passwort stimmt nicht.', 403);
     }
-    unset($s['loginFails'][$user]);
+    unset($s['loginFails'][$fk]);
     $tok = bin2hex(random_bytes(32));
     $s['sessions'][th($tok)] = ['memberId' => $hit['id'], 'expires' => time() + SESSION_HOURS * 3600];
     $result = ['ok' => true, 'session' => $tok, 'name' => $hit['name']];
+    break;
+  case 'redeemHandover':
+    // Einmal-Anmeldelink einlösen: erst jetzt entsteht der dauerhafte Zugang, der Link ist danach verbraucht.
+    if (($rest = sperreRest((string)$VORSTANDSCODE)) > 0) fail(sperreMeldung($rest), 429);
+    $c = normInvite($in['code'] ?? ''); $h = $s['handovers'][$c] ?? null;
+    if (!$h || $h['expires'] < time() || !isset($s['members'][$h['memberId']])) { sperreFehler((string)$VORSTANDSCODE); slow(); fail('Dieser Anmeldelink ist abgelaufen oder wurde schon benutzt. Bitte bei der Abteilungsleitung einen neuen anfordern.', 403); }
+    unset($s['handovers'][$c]);
+    $token = bin2hex(random_bytes(16)); $s['members'][$h['memberId']]['tokenHash'] = th($token);
+    $result = ['ok' => true, 'token' => $token, 'id' => $h['memberId']];
+    break;
+  case 'checkAdmin':
+    // Notfallcode richtig: befristete Sitzung (2 Stunden) statt den Code im Browser zu speichern.
+    if (!$isAdmin || $vs === '') fail('Falscher Notfallcode.', 403);
+    $tok = bin2hex(random_bytes(32));
+    $s['sessions'][th($tok)] = ['memberId' => null, 'notfall' => true, 'expires' => time() + 2 * 3600];
+    $result = ['ok' => true, 'admin' => true, 'session' => $tok];
     break;
   case 'adminLogout':
     if ($sess !== '') unset($s['sessions'][th($sess)]);
@@ -309,8 +344,12 @@ switch ($action) {
   case 'resetToken':
     // Neuer Zugangscode, z. B. bei neuem oder verlorenem Handy. Der alte Code gilt danach nicht mehr.
     $mid = $in['memberId'] ?? null; if (!validId($mid) || !isset($s['members'][$mid])) fail('Dieses Mitglied gibt es nicht mehr.');
-    $token = bin2hex(random_bytes(16)); $s['members'][$mid]['tokenHash'] = th($token);
-    $result = ['ok' => true, 'token' => $token];
+    // Statt des dauerhaften Zugangs gibt es einen Einmal-Code für einen Anmeldelink: gilt einmal und 3 Tage.
+    $s['members'][$mid]['tokenHash'] = th(bin2hex(random_bytes(16)));
+    $s['handovers'] = array_filter($s['handovers'] ?? [], fn($h) => $h['memberId'] !== $mid);
+    do { $c = newInvite(); } while (isset($s['handovers'][$c]) || isset($s['invites'][$c]));
+    $s['handovers'][$c] = ['memberId' => $mid, 'expires' => time() + 3 * 86400];
+    $result = ['ok' => true, 'code' => $c, 'expires' => $s['handovers'][$c]['expires']];
     break;
   case 'setGuardians':
     $mid = $in['memberId'] ?? null; if (!validId($mid) || !isset($s['members'][$mid])) fail('Dieses Mitglied gibt es nicht mehr.');
@@ -517,6 +556,9 @@ switch ($action) {
       $s['inventory'][$iid]['location'] = $it['checkout']['from'] ?? 'Turnhalle';
       $s['inventory'][$iid]['checkout'] = null;
     }
+    // Änderungsprotokoll wie in inventory-api.php (180 Tage, höchstens 2000 Einträge)
+    $s['inventoryLog'][] = ['at' => time(), 'by' => $me[0] ?? null, 'act' => $action === 'invCheckout' ? 'checkout' : 'return', 'item' => $iid, 'nr' => $it['inventoryNumber'] ?? '', 'note' => 'über die Mitglieder-App'];
+    $s['inventoryLog'] = array_slice(array_values(array_filter($s['inventoryLog'], fn($e) => $e['at'] >= time() - 180 * 86400)), -2000);
     break;
   case 'mergeDuplicates':
     // Gleiche Termine (Datum, Beginn, Art, Mannschaften) zu einem zusammenführen. Antworten, Fahrten und Mitbringlisten wandern mit.

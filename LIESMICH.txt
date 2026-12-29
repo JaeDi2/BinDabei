@@ -101,3 +101,29 @@ UMZUG AUF EINE NEUE ADRESSE (z. B. eigene Subdomain)
   und bleibt angemeldet (die Zugänge werden im #-Teil der Adresse mitgegeben, der nie
   an den Server geht). Einladungslinks mit ?code= funktionieren weiter.
 - Verwaltungs-Anmeldungen müssen sich auf der neuen Adresse einmal neu anmelden.
+
+SICHERHEIT
+
+- Notfallcode: Nach 10 falschen Eingaben von einem Internetanschluss ist dieser
+  Anschluss 15 Minuten gesperrt (gilt für App und Material gemeinsam, Datei
+  daten/sperre.php, ohne IP-Adressen). Andere Anschlüsse und bestehende Sitzungen
+  bleiben nutzbar, Fremde können die Leitung also nicht aussperren.
+- Der Notfallcode wird nicht mehr im Browser gespeichert. Nach der Eingabe gibt es
+  eine Sitzung für 2 Stunden.
+- „Neuer Zugangscode“ erzeugt einen Anmeldelink, der nur einmal und 3 Tage gilt.
+- Material: Änderungsprotokoll (wer, wann, was), wird nach 180 Tagen gelöscht.
+
+Sicherheits-Kopfzeilen: Die Datei .htaccess setzt sie, wenn Apache ausliefert.
+Liefert nginx die Seiten direkt aus (Standard in Plesk), einmalig in Plesk unter
+Websites & Domains > teamkabine... > „Apache & nginx-Einstellungen“ ganz unten bei
+„Zusätzliche nginx-Anweisungen“ eintragen und „OK“:
+
+add_header X-Content-Type-Options "nosniff" always;
+add_header X-Frame-Options "DENY" always;
+add_header Referrer-Policy "no-referrer" always;
+add_header Strict-Transport-Security "max-age=86400" always;
+add_header Cross-Origin-Opener-Policy "same-origin" always;
+add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+
+HSTS (Strict-Transport-Security) steht bewusst auf 1 Tag. Läuft alles ein paar
+Wochen ohne Probleme, kann max-age=31536000 (1 Jahr) eingetragen werden.
