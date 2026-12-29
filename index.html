@@ -136,6 +136,11 @@ label.check input{width:20px;height:20px;min-height:0;margin:2px 0 0;flex:none;a
 .ev.cancel h3{text-decoration:line-through;color:var(--mute)}.tag.t-x{background:var(--no);color:#fff}
 .times{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.times label{min-width:0}.times input{width:100%;min-width:0;padding-left:8px;padding-right:6px}
 .ev .tm{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:14px;color:var(--mute)}.ev .tm b{color:var(--ink,inherit);font-weight:600}
+.subnav{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;padding:10px 2px;margin:0 0 6px;background:var(--bg);scrollbar-width:none}.subnav::-webkit-scrollbar{display:none}
+.subnav button{flex:none;display:inline-flex;align-items:center;gap:6px;line-height:1.2;overflow:visible;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.subnav .cnt{display:inline-block;min-width:20px;padding:2px 6px;line-height:16px;height:auto;text-align:center;border-radius:999px;background:var(--bg);color:var(--mute);font-size:12px}.subnav button[aria-current=true] .cnt{background:rgba(255,255,255,.25);color:#fff}
+.subnav button[aria-current=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+#adm-ev li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 8px;align-items:center}#adm-ev li>button{padding:6px 12px;font-size:14px}#adm-ev li>form{grid-column:1/-1}
 .evhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.evhead h2{margin:0}
 .evnew{background:var(--bg);border-radius:14px;padding:14px;margin:12px 0}.evnew h3{margin:0}
 #adm-ev li.new{animation:hl 2.5s ease-out}@keyframes hl{from{background:var(--blue2)}to{background:transparent}}
@@ -375,6 +380,7 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
     </section>
   </div>
   <div id="v-adm" data-v="adm" hidden>
+    <nav class="subnav" id="adm-sub" aria-label="Bereiche der Verwaltung"></nav>
     <section class="adm" id="sec-ev">
       <div class="evhead"><h2>Termine</h2><button class="pri" type="button" id="ev-new">＋ Neuer Termin</button></div>
       <form id="f-ev" class="grid evnew" hidden>
@@ -389,8 +395,9 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
         <label>Wöchentlich wiederholen<select id="e-rep"><option value="0">nein</option><option value="3">4 Termine</option><option value="7">8 Termine</option><option value="11">12 Termine</option><option value="25">26 Termine</option></select></label>
         <div class="btns full"><button class="pri" type="submit">Termin speichern</button><button class="ghost" type="button" id="ev-cancel">Abbrechen</button></div>
       </form>
-      <p class="small" id="adm-ev-h">Kommende Termine</p>
+      <p class="small" id="adm-ev-h">Nächste Termine</p>
       <ul class="rows" id="adm-ev"></ul>
+      <p><button class="ghost" type="button" id="adm-ev-more" hidden></button></p>
     </section>
     <section class="adm" id="sec-stats">
       <h2>Beteiligung</h2>
@@ -432,6 +439,6 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
   
 </div></main>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js?v=5.6"></script>
+<script src="app.js?v=5.7"></script>
 </body>
 </html>

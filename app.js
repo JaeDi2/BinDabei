@@ -8,7 +8,7 @@ let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f
 // Umzug von der alten Adresse: umzug/index.html gibt die Zugänge im #-Teil der Adresse mit (wird nie an den Server geschickt).
 if(location.hash.startsWith('#umzug=')){const add=decodeURIComponent(location.hash.slice(7)).split(',').filter(t=>/^[a-f0-9]{32}$/.test(t));
   tokens=[...new Set([...tokens,...add])];ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
-const APPV='5.6';
+const APPV='5.7';
 // Verwaltungsmodus (./?verwaltung bzw. admin.html): eigene Anmeldung mit Benutzername + Passwort, getrennt vom Mitglieder-Zugang.
 const ADMIN=new URLSearchParams(location.search).has('verwaltung');
 const ss={get:k=>{try{return sessionStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch(e){}}};
@@ -125,17 +125,25 @@ function render(){
   $('#adm-teams').innerHTML=teamsAll.length?teamsAll.map(t=>`<li data-tid="${esc(t.id)}"><input value="${esc(t.name)}" maxlength="40" aria-label="Name der Mannschaft"><small class="small">${cnt(t.id)} Spieler</small><button class="ghost" data-rent>Umbenennen</button><button class="ghost del" data-delteam>Löschen</button></li>`).join(''):'<li><span>Noch keine Mannschaften.</span></li>';
   $('#inv').innerHTML=invites.length?invites.map(i=>`<li><code>${esc(fmtCode(i.code))}</code><small>${i.note?esc(i.note)+' · ':''}gültig bis ${new Date(i.expires*1000).toLocaleDateString('de-DE')}</small><button class="ghost" data-copyinv="${esc(i.code)}">Kopieren</button><button class="ghost del" data-delinv="${esc(i.code)}">Löschen</button></li>`).join(''):'<li><small>Keine offenen Codes.</small></li>';
   $('#copy-inv').hidden=!invites.length;
-  $('#adm-ev').innerHTML=[...events].sort((a,b)=>a.date.localeCompare(b.date)).filter(e=>pd(e.date)>=t0||showPast).map(e=>{const d=pd(e.date);return`<li class="mem" data-eid="${esc(e.id)}"><span>${WD[d.getDay()]} ${d.getDate()}. ${MO[d.getMonth()]} ${e.time?esc(e.time)+' ':''}· ${esc(e.title||e.type)}${tNames(e.teams).length?' · '+esc(tNames(e.teams).join(', ')):''}${e.cancelled?' · <b style="color:var(--no)">fällt aus</b>':''}</span><button class="ghost" data-editev>Ändern</button><button class="ghost del" data-delev="${esc(e.id)}">Löschen</button>
+  const evAll=[...events].sort((a,b)=>a.date.localeCompare(b.date)).filter(e=>pd(e.date)>=t0||showPast),evShow=evAllOpen?evAll:evAll.slice(0,8);
+  $('#adm-ev').innerHTML=evShow.map(e=>{const d=pd(e.date);return`<li class="mem" data-eid="${esc(e.id)}"><span>${WD[d.getDay()]} ${d.getDate()}. ${MO[d.getMonth()]} ${e.time?esc(e.time)+' ':''}· ${esc(e.title||e.type)}${tNames(e.teams).length?' · '+esc(tNames(e.teams).join(', ')):''}${e.cancelled?' · <b style="color:var(--no)">fällt aus</b>':''}</span><button class="ghost" data-editev>Ändern</button><button class="ghost del" data-delev="${esc(e.id)}">Löschen</button>
     ${editEv===e.id?`<form class="grid evedit full" data-evedit style="flex-basis:100%"><label>Art<select name="type">${['Training','Spiel','Turnier','Sonstiges'].map(t=>`<option${t===e.type?' selected':''}>${t}</option>`).join('')}</select></label><label>Datum<input name="date" type="date" value="${esc(e.date)}"></label><div class="times full"><label>Treffen<input name="meet" type="time" value="${esc(e.meet||'')}"></label><label>Beginn<input name="time" type="time" value="${esc(e.time||'')}"></label><label>Ende<input name="end" type="time" value="${esc(e.end||'')}"></label></div><fieldset class="tms full"><legend>Für welche Mannschaften? (keine Auswahl = alle)</legend><div>${teamsAll.length?teamsAll.map(t=>`<label><input type="checkbox" value="${esc(t.id)}"${(e.teams||[]).includes(t.id)?' checked':''}>${esc(t.name)}</label>`).join(''):'<span class="small">Noch keine Mannschaften angelegt.</span>'}</div></fieldset><label class="full">Titel<input name="title" maxlength="80" value="${esc(e.title||'')}"></label><label class="full">Ort<input name="place" maxlength="120" value="${esc(e.place||'')}"></label><label class="full">Hinweis<input name="note" maxlength="200" value="${esc(e.note||'')}"></label><label class="check full"><input type="checkbox" name="cancelled"${e.cancelled?' checked':''}> Termin fällt aus (bleibt sichtbar, Antworten sind gesperrt)</label><div class="btns full"><button class="pri" type="submit">Speichern</button><button class="ghost" type="button" data-editev>Abbrechen</button></div></form>`:''}</li>`}).join('')||'<li><span class="small">Keine kommenden Termine.</span></li>';
+  $('#adm-ev-more').hidden=evAll.length<=8;$('#adm-ev-more').textContent=evAllOpen?'Weniger zeigen':`Alle ${evAll.length} Termine zeigen`;
   // Beteiligung der letzten 8 Wochen
   if(has('termine')){const from=new Date(t0);from.setDate(from.getDate()-56);const pastEv=events.filter(e=>!e.cancelled&&pd(e.date)<t0&&pd(e.date)>=from);
     const rows=members.filter(m=>m.player!==false).map(m=>{const mine=pastEv.filter(e=>rel_(e).some(r=>r.id===m.id));const yes=mine.filter(e=>answers.some(a=>a.eventId===e.id&&a.memberId===m.id&&a.status==='ja')).length;return{m,n:mine.length,yes}}).filter(r=>r.n).sort((a,b)=>b.yes/b.n-a.yes/a.n||String(a.m.name).localeCompare(String(b.m.name),'de'));
     $('#adm-stats').innerHTML=rows.length?rows.map(r=>`<div class="stat"><span>${esc(r.m.name)}</span><span class="bar2"><i style="width:${Math.round(r.yes/r.n*100)}%"></i></span><b>${r.yes}/${r.n}</b></div>`).join(''):'<p class="small">Noch keine vergangenen Termine in den letzten 8 Wochen.</p>'}
   $('#sec-stats').hidden=!has('termine');
+  // Untermenü der Verwaltung: immer nur ein Bereich sichtbar
+  const nUp=events.filter(e=>pd(e.date)>=t0).length;
+  const SUBS=[['ev','Termine','termine',nUp],['mem','Mitglieder','verwaltung',members.length],['inv','Einladungen','einladen',invites.length],['teams','Mannschaften','verwaltung',teamsAll.length],['stats','Beteiligung','termine'],['restore','Sicherung','verwaltung']].filter(x=>has(x[2]));
+  if(!SUBS.some(x=>x[0]===admSub))admSub=(SUBS[0]||[''])[0];
+  $('#adm-sub').innerHTML=SUBS.length>1?SUBS.map(([k,l,,n])=>`<button type="button" data-sub="${k}" aria-current="${k===admSub}">${l}${n!==undefined?` <span class="cnt">${n}</span>`:''}</button>`).join(''):'';
+  SUBS.forEach(([k])=>{if(k!==admSub)$('#sec-'+k).hidden=true});
   $('#adm-mem').innerHTML=[...members].sort((a,b)=>String(a.name).localeCompare(String(b.name),'de')).map(m=>{const info=[tNames(m.teams).join(', '),m.player===false?'spielt nicht':'',(m.guardians||[]).filter(g=>byId[g]).length?'Eltern: '+(m.guardians||[]).map(nm).filter(Boolean).join(', '):''].filter(Boolean).join(' · ');
     return`<li class="mem" data-rmid="${esc(m.id)}"><span>${esc(m.name)}${info?`<br><small class="small">${esc(info)}</small>`:''}</span><span class="roles">${rolesAll.map(r=>`<button class="chip" data-role="${esc(r)}" aria-pressed="${(m.roles||[]).includes(r)}">${esc(ROLE_L[r]||r)}</button>`).join('')}</span><button class="ghost del" data-delmem="${esc(m.id)}">Entfernen</button></li>`}).join('')||'<li><span>Noch hat sich niemand angemeldet.</span></li>';
 }
-let tokMap={},visibleEv=()=>true,editEv='';
+let tokMap={},visibleEv=()=>true,editEv='',evAllOpen=false,admSub=ss.get('rhf-sub')||'ev';
 const tokenFor=id=>tokMap[id]||'';
 const RIDE_TYPES=['Spiel','Turnier','Sonstiges'];
 function rel_(e){const et=e.teams||[];return members.filter(m=>m.player!==false&&(!et.length||(m.teams||[]).some(t=>et.includes(t))))}
@@ -285,6 +293,8 @@ document.addEventListener('click',async ev=>{
     const list=L.filter(([k])=>a[k]).map(([k,l])=>`${a[k]} ${l}`).join(', ');
     if(!apply){out.innerHTML=list?`In der Sicherung fehlen im aktuellen Stand: <b>${esc(list)}</b>.<div class="btns" style="margin-top:8px"><button class="pri" type="button" id="rs-apply">Jetzt übernehmen</button></div>`:'Die Sicherung enthält nichts, was im aktuellen Stand fehlt.'}
     else{out.innerHTML=list?`Übernommen: <b>${esc(list)}</b>. Eine Sicherungskopie des vorherigen Stands liegt im Ordner daten.`:'Nichts zu übernehmen.';toast('Daten übernommen');await refresh();if(perms.includes('material'))loadInv()}}
+  else if(b.id==='adm-ev-more'){evAllOpen=!evAllOpen;render()}
+  else if(b.dataset.sub){admSub=b.dataset.sub;ss.set('rhf-sub',admSub);render();window.scrollTo({top:$('#v-adm').getBoundingClientRect().top+scrollY-8})}
   else if(b.id==='ev-new'){$('#f-ev').hidden=false;b.hidden=true;$('#e-date').focus()}
   else if(b.id==='ev-cancel'){$('#f-ev').hidden=true;$('#ev-new').hidden=false}
   else if(b.hasAttribute('data-editev')){const id=b.closest('[data-eid]').dataset.eid;editEv=editEv===id?'':id;render()}
