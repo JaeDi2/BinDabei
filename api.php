@@ -16,7 +16,7 @@ const STORE = __DIR__ . '/daten/speicher.php';
 const LOCK  = __DIR__ . '/daten/speicher.lock';
 const GUARD = "<?php exit; ?>\n";
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const APP_VERSION = '5.13';   // Programmversion (für automatisches Neuladen der Seite)
+const APP_VERSION = '5.14';   // Programmversion (für automatisches Neuladen der Seite)
 const SCHEMA = 5;          // Datenformat-Version; ältere Daten werden beim Update automatisch umgewandelt
 
 function out($data, int $status = 200): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
@@ -244,10 +244,11 @@ switch ($action) {
     $parent = $in['asChildOf'] ?? null;
     if ($parent !== null && (!validId($parent) || !in_array($parent, $me, true))) fail('Nicht erlaubt.', 403);
     $forChild = $s['invites'][$code]['forChild'] ?? null;
+    $invRole = $s['invites'][$code]['role'] ?? null;
     unset($s['invites'][$code]);
     $token = bin2hex(random_bytes(16)); $id = newId();
     $s['members'][$id] = ['id' => $id, 'name' => $name, 'teams' => teamIds($s, $in['teams'] ?? []), 'tokenHash' => th($token), 'created' => time(),
-      'roles' => [], 'player' => ($in['player'] ?? true) !== false, 'guardians' => $parent ? [$parent] : []];
+      'roles' => in_array($invRole, ROLES, true) ? [$invRole] : [], 'player' => ($in['player'] ?? true) !== false, 'guardians' => $parent ? [$parent] : []];
     // Einladung für ein Elternteil eines bestimmten Kindes: automatisch verknüpfen.
     if ($forChild && isset($s['members'][$forChild]) && count($s['members'][$forChild]['guardians'] ?? []) < 4) $s['members'][$forChild]['guardians'][] = $id;
     $result = ['ok' => true, 'token' => $token, 'id' => $id, 'linkedChild' => ($forChild && isset($s['members'][$forChild])) ? $s['members'][$forChild]['name'] : null];
@@ -409,9 +410,12 @@ switch ($action) {
     $note = str($in['note'] ?? '', 40); $new = [];
     $fc = $in['forChild'] ?? null;
     if ($fc !== null && (!validId($fc) || !isset($s['members'][$fc]) || !in_array('verwaltung', $perms, true))) fail('Nicht erlaubt.', 403);
+    // Einladung mit Rolle (z. B. Trainer): nur die Abteilungsleitung, denn nur sie vergibt Rollen.
+    $role = $in['role'] ?? null;
+    if ($role !== null && (!in_array($role, ['trainer', 'material'], true) || !in_array('verwaltung', $perms, true))) fail('Nicht erlaubt.', 403);
     for ($i = 0; $i < $n; $i++) {
       do { $c = newInvite(); } while (isset($s['invites'][$c]));
-      $s['invites'][$c] = ['code' => $c, 'note' => $note, 'created' => time(), 'expires' => time() + max(1, (int)$EINLADUNG_GUELTIG_TAGE) * 86400] + ($fc ? ['forChild' => $fc] : []);
+      $s['invites'][$c] = ['code' => $c, 'note' => $note, 'created' => time(), 'expires' => time() + max(1, (int)$EINLADUNG_GUELTIG_TAGE) * 86400] + ($fc ? ['forChild' => $fc] : []) + ($role ? ['role' => $role] : []);
       $new[] = $c;
     }
     $result = ['ok' => true, 'codes' => $new];

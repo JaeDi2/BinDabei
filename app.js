@@ -8,7 +8,7 @@ let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f
 // Umzug von der alten Adresse: umzug/index.html gibt die Zugänge im #-Teil der Adresse mit (wird nie an den Server geschickt).
 if(location.hash.startsWith('#umzug=')){const add=decodeURIComponent(location.hash.slice(7)).split(',').filter(t=>/^[a-f0-9]{32}$/.test(t));
   tokens=[...new Set([...tokens,...add])];ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
-const APPV='5.13';
+const APPV='5.14';
 // Verwaltungsmodus (./?verwaltung bzw. admin.html): eigene Anmeldung mit Benutzername + Passwort, getrennt vom Mitglieder-Zugang.
 const ADMIN=new URLSearchParams(location.search).has('verwaltung');
 const ss={get:k=>{try{return sessionStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch(e){}}};
@@ -128,6 +128,7 @@ function render(){
     ${shown[m.id]?`<p class="small" style="margin-top:10px">Mit diesem Code meldest du dich auf einem anderen Gerät an („Schon angemeldet“). Behandle ihn wie ein Passwort.</p><div class="codebox">${esc(tokenFor(m.id))}</div><div class="btns"><button class="ghost" data-copytok="${esc(m.id)}">Kopieren</button></div>`:''}
   </div>`}).join(''):'<p class="small">Du bist nur mit dem Notfallcode angemeldet und hast kein eigenes Profil. Mit einem Einladungscode kannst du dich unten selbst anmelden.</p>';
   if(!anyAdm)return;
+  if($('#wa-kind'))waSync();
   tBoxes('#e-teams');
   const cnt=id=>members.filter(m=>(m.teams||[]).includes(id)).length;
   $('#adm-teams').innerHTML=teamsAll.length?teamsAll.map(t=>`<li data-tid="${esc(t.id)}"><input value="${esc(t.name)}" maxlength="40" aria-label="Name der Mannschaft"><small class="small">${cnt(t.id)} Spieler</small><button class="ghost" data-rent>Umbenennen</button><button class="ghost del" data-delteam>Löschen</button></li>`).join(''):'<li><span>Noch keine Mannschaften.</span></li>';
@@ -385,9 +386,9 @@ document.addEventListener('submit',async ev=>{
   else if(f.hasAttribute('data-login')){act({action:'setLogin',memberId:f.dataset.login,user:f.querySelector('[data-lu]').value.trim(),password:f.querySelector('[data-lp]').value},'Verwaltungs-Zugang gespeichert')}
   else if(f.hasAttribute('data-upd')){const id=f.closest('[data-mid]').dataset.mid;act({action:'updateMe',memberId:id,name:f.querySelector('[data-n]').value.trim(),teams:tPicked(f),player:f.querySelector('[data-pl]').checked},'Profil gespeichert')}
   else if(f.id==='f-team'){const r=await act({action:'addTeam',name:$('#t-name').value.trim()},'Mannschaft angelegt');if(r)$('#t-name').value=''}
-  else if(f.id==='f-wa'){const fam=$('#wa-kind').value==='fam',par=$('#wa-kind').value==='par',kids=fam?+$('#wa-kids').value:0;
+  else if(f.id==='f-wa'){const tr=$('#wa-kind').value==='tr',fam=$('#wa-kind').value==='fam',par=$('#wa-kind').value==='par',kids=fam?+$('#wa-kids').value:0;
     const child=par?members.find(m=>m.id===$('#wa-child').value):null;
-    const j=await act({action:'createInvites',count:1+kids,note:fam?'WhatsApp Familie':par?('Elternteil'+(child?' von '+child.name:'')).slice(0,40):'WhatsApp Spieler',...(child?{forChild:child.id}:{})});if(!j)return;
+    const j=await act({action:'createInvites',count:1+kids,note:fam?'WhatsApp Familie':par?('Elternteil'+(child?' von '+child.name:'')).slice(0,40):tr?'WhatsApp Trainer':'WhatsApp Spieler',...(child?{forChild:child.id}:{}),...(tr?{role:'trainer'}:{})});if(!j)return;
     const c=j.codes.map(fmtCode),url=location.origin+location.pathname.replace(/[^/]*$/,''),exp=(invites.find(i=>i.code===j.codes[0])||{}).expires,bis=exp?new Date(exp*1000).toLocaleDateString('de-DE'):'';
     const L=[`Hallo! Wir haben jetzt unsere eigene App: die Teamkabine, für Training, Termine und alles rund um die Abteilung.`,'',`Warum eine eigene App? Sie gehört der Abteilung selbst und läuft auf unserer eigenen Vereinsseite. Es gibt keine Werbung und kein Tracking, und deine Daten werden nicht weitergegeben. Sie dienen nur der Organisation in unserer Abteilung. Dein Profil und deine Antworten kannst du jederzeit selbst löschen.`,'',`So meldest du dich an:`,'',
       `1. Tippe auf diesen Link. Dein Einladungscode ist darin schon enthalten, du musst ihn nicht abschreiben:`,`   ${url}?code=${c[0]}`,`   (Falls das Feld doch leer ist, gib diesen Code ein: ${c[0]})`];
@@ -395,6 +396,7 @@ document.addEventListener('submit',async ev=>{
     else if(fam){L.push(`2. Gib deinen eigenen Namen ein und nimm den Haken bei „Ich spiele selbst mit“ heraus.`,`3. Tippe auf „Mein Profil“ und dann unten auf „Weitere Person anmelden“. Gib dort den Code deines Kindes und seinen Namen ein, wähle seine Gruppe und lass „Das ist mein Kind“ angehakt.`);
       c.slice(1).forEach((k,i)=>L.push(`   Code für ${kids>1?(i+1)+'. Kind':'dein Kind'}: ${k}`));
       L.push('',`Hat dein Kind schon einen eigenen Account in der Teamkabine? Dann brauchst du für dieses Kind keinen Code von uns: Dein Kind tippt in seinem Account unter „Mein Profil“ auf „Zugangscode für weiteres Gerät“ und schickt dir den Code. Du gibst ihn bei dir unter „Mein Profil“ > „Kind verknüpfen“ ein.`)}
+    else if(tr){L.push(`2. Gib deinen Namen ein und wähle die Gruppen, die du trainierst. Spielst du nicht selbst mit, nimm den Haken bei „Ich spiele selbst mit“ heraus.`,`3. Du bekommst dabei automatisch die Rolle Trainerin bzw. Trainer. Tippe danach auf „Mein Profil“ und lege unter „Zugang zur Verwaltung“ einen Benutzernamen und ein Passwort fest.`,`4. Mit diesen Daten meldest du dich auf der Verwaltungsseite an:`,`   ${url}admin.html`,'',`Dort legst du Termine an, erzeugst Einladungen und ordnest Mitglieder den Gruppen zu.`)}
     else L.push(`2. Gib deinen Namen ein und wähle deine Gruppe.`);
     L.push('',`Danach kannst du bei jedem Training und Termin mit einem Tipp zu- oder absagen.`,`Jeder Code gilt nur einmal${bis?' und bis zum '+bis:''}. Bitte nicht weitergeben.`);
     const txt=L.join('\n');$('#wa-text').value=txt;$('#wa-open').href='https://wa.me/?text='+encodeURIComponent(txt);$('#wa-out').hidden=false;copy(txt)}
@@ -411,7 +413,7 @@ document.addEventListener('submit',async ev=>{
   }
 });
 $('#e-date').value=ymd(today());
-const waSync=()=>{const k=$('#wa-kind').value;$('#wa-kids-wrap').hidden=k!=='fam';$('#wa-child-wrap').hidden=k!=='par'||!perms.includes('verwaltung');if(k==='par'&&perms.includes('verwaltung'))$('#wa-child').innerHTML='<option value="">(später selbst verknüpfen)</option>'+[...members].filter(m=>m.player!==false).sort((a,b)=>String(a.name).localeCompare(String(b.name),'de')).map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')};
+function waSync(){$('#wa-kind [data-vw]').hidden=$('#wa-kind [data-vw]').disabled=!perms.includes('verwaltung');if($('#wa-kind').value==='tr'&&!perms.includes('verwaltung'))$('#wa-kind').value='pl';const k=$('#wa-kind').value;$('#wa-kids-wrap').hidden=k!=='fam';$('#wa-child-wrap').hidden=k!=='par'||!perms.includes('verwaltung');if(k==='par'&&perms.includes('verwaltung'))$('#wa-child').innerHTML='<option value="">(später selbst verknüpfen)</option>'+[...members].filter(m=>m.player!==false).sort((a,b)=>String(a.name).localeCompare(String(b.name),'de')).map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}
 $('#wa-kind').addEventListener('change',waSync);
 $('#r-player').addEventListener('change',()=>{$('#r-name').placeholder=$('#r-player').checked?'Dein Name (so sehen ihn die anderen)':'Dein eigener Name, nicht der deines Kindes'});
 const inv=new URLSearchParams(location.search).get('code');if(inv)$('#r-code').value=inv;

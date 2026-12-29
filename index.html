@@ -413,7 +413,7 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
         <h3 style="margin:0 0 4px">Einladung für WhatsApp</h3>
         <p class="small" style="margin:0 0 8px">Erzeugt die nötigen Codes und eine fertige Nachricht mit Link und Anleitung zum Kopieren.</p>
         <form id="f-wa" class="grid">
-          <label>Für wen?<select id="wa-kind"><option value="fam">Familie (Elternteil und Kinder)</option><option value="par">Elternteil eines Kindes, das schon angemeldet ist</option><option value="pl">Spielerin oder Spieler</option></select></label>
+          <label>Für wen?<select id="wa-kind"><option value="fam">Familie (Elternteil und Kinder)</option><option value="par">Elternteil eines Kindes, das schon angemeldet ist</option><option value="pl">Spielerin oder Spieler</option><option value="tr" data-vw>Trainerin oder Trainer (bekommt die Rolle gleich mit)</option></select></label>
           <label id="wa-child-wrap" hidden>Für welches Kind?<select id="wa-child"></select></label>
           <label id="wa-kids-wrap">Anzahl Kinder<select id="wa-kids"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
           <label class="full"><button class="pri" type="submit">Nachricht erzeugen</button></label>
@@ -454,6 +454,6 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
   
 </div></main>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js?v=5.13"></script>
+<script src="app.js?v=5.14"></script>
 </body>
 </html>
