@@ -65,7 +65,7 @@ function render(){
   const mine=actAs.map(id=>byId[id]).filter(Boolean),own=myIds.map(id=>byId[id]).filter(Boolean);
   const roleTxt=[...new Set(own.flatMap(m=>m.roles||[]))].map(r=>ROLE_L[r]).filter(Boolean).join(', ');
   const mw=$('#me-wrap');mw.hidden=!mine.length&&!ADMIN;
-  if(ADMIN){const who=sessMember?(byId[sessMember]||{}).name:'Notfallzugang (Vorstandscode)';
+  if(ADMIN){const who=sessMember?(byId[sessMember]||{}).name:'Notfallzugang (Notfallcode)';
     mw.innerHTML=`Verwaltung<span class="me-name">${esc(who||'')}${roleTxt?`<span class="badge">${esc(roleTxt)}</span>`:''}</span>`}
   else
   mw.innerHTML=mine.length?`Angemeldet als<span class="me-name">${esc((own[0]||mine[0]).name)}${mine.length>1?`<small class="fam"> + ${esc(mine.filter(m=>m!==(own[0]||mine[0])).map(m=>m.name.split(' ')[0]).join(', '))}</small>`:''}${roleTxt?`<span class="badge">${esc(roleTxt)}</span>`:''}</span>`:'';
@@ -99,7 +99,7 @@ function render(){
   visibleEv=e=>!team||!(e.teams||[]).length||(team==='mine'?e.teams.some(t=>myTeams.includes(t)):e.teams.includes(team));
   let list=events.filter(visibleEv).filter(e=>showPast||pd(e.date)>=t0).sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
   if(showPast)list.reverse();
-  $('#events').innerHTML=list.length?list.map(card).join(''):`<div class="empty"><h3>Keine anstehenden Termine</h3><p>${has('termine')?'Unter „Verwaltung“ lassen sich Trainings und Spiele anlegen.':'Vorstand und Trainer tragen Trainings und Spiele hier ein.'}</p></div>`;
+  $('#events').innerHTML=list.length?list.map(card).join(''):`<div class="empty"><h3>Keine anstehenden Termine</h3><p>${has('termine')?'Unter „Verwaltung“ lassen sich Trainings und Spiele anlegen.':'Abteilungsleitung und Trainer tragen Trainings und Spiele hier ein.'}</p></div>`;
   const nm=id=>(byId[id]||{}).name||'';
   $('#sec-mymat').hidden=ADMIN||!myInv.length;
   $('#mymat').innerHTML=myInv.map(i=>`<li><div><b>${esc(i.inventoryNumber)} · ${esc(i.name)}</b>${i.color?' '+esc(i.color):''}${i.size?' · Gr. '+esc(i.size):''}<br><small>${esc(i.category)}${actAs.length>1?' · für '+esc((byId[i.assignedMemberId]||{}).name||''):''} · ${i.checkout?`<b class="out">mitgenommen seit ${new Date(i.checkout.at*1000).toLocaleDateString('de-DE')}</b>`:'liegt in der '+esc(i.location||'Turnhalle')}</small></div>${i.checkout?`<button class="pri sm" data-cret="${esc(i.id)}">Zurück­gegeben</button>`:`<button class="ghost" data-cout="${esc(i.id)}">Mitnehmen</button>`}</li>`).join('');
@@ -115,7 +115,7 @@ function render(){
     ${isOwn&&kids.length?`<p class="rel">Kinder: ${esc(kids.map(k=>k.name).join(', '))}</p>`:''}
     <div class="btns">${tokenFor(m.id)?`<button class="ghost" data-tok="${ti}">${shown[m.id]?'Zugangscode ausblenden':'Zugangscode für weiteres Gerät'}</button>`:''}<button class="ghost del" data-delme>Profil und alle Antworten löschen</button></div>
     ${shown[m.id]?`<p class="small" style="margin-top:10px">Mit diesem Code meldest du dich auf einem anderen Gerät an („Schon angemeldet“). Behandle ihn wie ein Passwort.</p><div class="codebox">${esc(tokenFor(m.id))}</div><div class="btns"><button class="ghost" data-copytok="${esc(m.id)}">Kopieren</button></div>`:''}
-  </div>`}).join(''):'<p class="small">Du bist nur mit dem Vorstandscode angemeldet und hast kein eigenes Profil. Mit einem Einladungscode kannst du dich unten selbst anmelden.</p>';
+  </div>`}).join(''):'<p class="small">Du bist nur mit dem Notfallcode angemeldet und hast kein eigenes Profil. Mit einem Einladungscode kannst du dich unten selbst anmelden.</p>';
   if(!anyAdm)return;
   tBoxes('#e-teams');
   const cnt=id=>members.filter(m=>(m.teams||[]).includes(id)).length;
@@ -281,7 +281,7 @@ document.addEventListener('click',async ev=>{
   else if(b.hasAttribute('data-delteam')){const li=b.closest('[data-tid]');confirmBtn(b,()=>act({action:'deleteTeam',id:li.dataset.tid},'Mannschaft gelöscht'),'Wirklich löschen?')}
   else if(b.dataset.role){const li=b.closest('[data-rmid]'),m=members.find(x=>x.id===li.dataset.rmid);if(!m)return;const r=b.dataset.role,cur=m.roles||[];
     const roles=cur.includes(r)?cur.filter(x=>x!==r):[...cur,r];
-    if(r==='vorstand'&&cur.includes(r)&&myIds.includes(m.id)&&!admin)confirmBtn(b,()=>act({action:'setRoles',memberId:m.id,roles},'Rolle entfernt'),'Eigene Vorstandsrolle wirklich abgeben?');
+    if(r==='vorstand'&&cur.includes(r)&&myIds.includes(m.id)&&!admin)confirmBtn(b,()=>act({action:'setRoles',memberId:m.id,roles},'Rolle entfernt'),'Eigene Rolle Abteilungsleitung wirklich abgeben?');
     else act({action:'setRoles',memberId:m.id,roles},cur.includes(r)?'Rolle entfernt':'Rolle vergeben')}
   else if(b.dataset.unlink)confirmBtn(b,()=>act({action:'unlinkChild',childId:b.dataset.unlink,parentId:b.dataset.par},'Verknüpfung gelöst'),'Wirklich lösen?');
   else if(b.dataset.delinv)act({action:'deleteInvite',code:b.dataset.delinv},'Code gelöscht');

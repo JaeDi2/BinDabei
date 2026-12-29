@@ -23,7 +23,7 @@ $config = __DIR__ . '/config.php';
 if (!is_file($config)) errorReply('Konfiguration fehlt.', 503);
 require $config;
 $secret = (string)($VORSTANDSCODE ?? '');
-if (strlen($secret) < 8 || $secret === 'bitte-aendern') errorReply('Vorstandscode nicht konfiguriert.', 503);
+if (strlen($secret) < 8 || $secret === 'bitte-aendern') errorReply('Notfallcode nicht konfiguriert.', 503);
 const INVENTORY_STORE = __DIR__ . '/daten/speicher.php';
 const INVENTORY_LOCK = __DIR__ . '/daten/speicher.lock';
 const INVENTORY_GUARD = "<?php exit; ?>\n";

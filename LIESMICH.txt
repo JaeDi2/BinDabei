@@ -12,7 +12,7 @@ EINRICHTUNG (einmalig, ca. 10 Minuten, im Plesk)
 4. zusagen/config.php öffnen (Bearbeiten) und einen eigenen VORSTANDSCODE
    eintragen (mind. 8 Zeichen, nur als Notfallzugang für die Leitung). Speichern.
 5. Im Browser öffnen: https://EURE-DOMAIN/zusagen/admin.html
-   > "Notfallzugang mit Vorstandscode" > Vorstandscode eingeben.
+   > "Notfallzugang mit Notfallcode" > Notfallcode eingeben.
 
 ABLAUF
 
@@ -23,7 +23,7 @@ ABLAUF
   meldet sich damit auf admin.html an. Nur dort gibt es die Verwaltung. Die Anmeldung
   gilt 12 Stunden bzw. bis der Browser-Tab geschlossen wird. Nach 5 falschen Passwörtern
   ist der Benutzername 15 Minuten gesperrt. Wird die Rolle entzogen, endet die Anmeldung
-  sofort. Der Vorstandscode bleibt Notfallzugang.
+  sofort. Der Notfallcode bleibt Notfallzugang.
 - Material: Wer die Rolle Material oder Abteilungsleitung hat, findet nach der
   Verwaltungs-Anmeldung den Reiter "Material": Gegenstände mit Inventarnummer,
   Kategorie, Modell, Farbe, Größe, Zustand, Standort und Notiz erfassen und einem Kind
@@ -46,10 +46,10 @@ ABLAUF
   "Mitnehmen" bzw. "Zurückgegeben". Materialverantwortliche können im Material-Reiter
   jeden Gegenstand ausgeben; ist er jemand anderem zugeordnet, kommt eine Warnung.
 
-- Vorstand: unter "Verwaltung" zuerst die Mannschaften anlegen (z. B. Herren,
+- Abteilungsleitung: unter "Verwaltung" zuerst die Mannschaften anlegen (z. B. Herren,
   Damen, U15). Termine können für eine, mehrere oder alle Mannschaften gelten.
 
-- Vorstand: unter "Verwaltung" Einladungscodes erzeugen (z. B. 20 Stück) und
+- Abteilungsleitung: unter "Verwaltung" Einladungscodes erzeugen (z. B. 20 Stück) und
   jedem Mitglied einen eigenen Code geben. Jeder Code gilt nur einmal und läuft
   nach 60 Tagen ab. Termine (auch wöchentlich wiederkehrend) dort anlegen.
 - Mitglied: Seite öffnen > "Neu anmelden" > Code, eigenen Namen und optional
@@ -58,14 +58,14 @@ ABLAUF
 - Eltern können mit weiteren Codes unter "Mein Profil" mehrere Kinder anmelden.
 - Neues Handy: unter "Mein Profil" den persönlichen Zugangscode anzeigen und auf
   dem neuen Gerät bei "Schon angemeldet" eingeben. Wer ihn verliert, bekommt
-  einfach einen neuen Einladungscode; das alte Profil kann der Vorstand entfernen.
+  einfach einen neuen Einladungscode; das alte Profil kann die Abteilungsleitung entfernen.
 
 DATENSCHUTZ
 
 - Gespeichert werden nur Daten, die Mitglieder selbst eingeben: Name, optional
   Mannschaft, Zu-/Absagen mit optionalem Kommentar, Fahrgemeinschafts- und
   Mitbring-Einträge. Sichtbar nur für angemeldete
-  Mitglieder und den Vorstand.
+  Mitglieder und die Abteilungsleitung.
 - Jedes Mitglied kann sein Profil samt aller Antworten selbst löschen.
 - Termine werden 365 Tage nach dem Datum samt Antworten automatisch gelöscht
   (einstellbar in config.php).

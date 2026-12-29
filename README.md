@@ -1,6 +1,6 @@
 # Teamkabine
 
-**Teamkabine** ist eine sehr schlanke Web-App für Zu- und Absagen im Vereinssport. Trainer und Vorstand tragen Trainings, Spiele und Turniere ein, und die Spielerinnen und Spieler sagen mit einem Fingertipp zu, ab oder „vielleicht“. So sieht jeder auf einen Blick, wer zum nächsten Termin kommt.
+**Teamkabine** ist eine sehr schlanke Web-App für Zu- und Absagen im Vereinssport. Trainer und Abteilungsleitung tragen Trainings, Spiele und Turniere ein, und die Spielerinnen und Spieler sagen mit einem Fingertipp zu, ab oder „vielleicht“. So sieht jeder auf einen Blick, wer zum nächsten Termin kommt.
 
 **Schlank, schnell eingerichtet, ohne Werbung.** Die Teamkabine besteht aus einer Handvoll Dateien, braucht keine Datenbank und kein Konto bei einem Anbieter und ist in etwa zehn Minuten auf dem Webspace des Vereins eingerichtet. Es gibt keine Werbung, keine Abo-Kosten und keine Datensammelei. Im Mittelpunkt steht eine Frage: Wer kommt? Drumherum gibt es, was ein kleiner Verein im Alltag braucht: Fahrgemeinschaften, Mitbring- und Helferlisten und die Verwaltung des Vereinsmaterials.
 
@@ -14,8 +14,8 @@ Der Bereich für Zu- und Absagen heißt „Bin dabei“, daher auch der Name die
 - **Mitbringen und Helfen:** Zu jedem Termin Listen wie „Kuchen (3)“ oder „Kasse (2 Helfer)“, in die man sich ein- und austrägt.
 - **Kalender:** Einzelne Termine oder alle kommenden als Kalenderdatei (.ics) fürs Handy.
 - **Für Trainer:** Termine ändern oder als „fällt aus“ markieren, eine fertige Erinnerung mit allen Offenen für die Messenger-Gruppe kopieren und die Beteiligung der letzten acht Wochen sehen.
-- **Mannschaften:** Der Vorstand legt Mannschaften an. Spieler können mehreren Mannschaften angehören, und Termine gelten für eine, mehrere oder alle Mannschaften.
-- **Rollen:** Abteilungsleitung bzw. Vorstand (alles), Trainer (Termine und Einladungen) und Materialverantwortliche. Die Leitung vergibt die Rollen in der App.
+- **Mannschaften:** Die Abteilungsleitung legt Mannschaften an. Spieler können mehreren Mannschaften angehören, und Termine gelten für eine, mehrere oder alle Mannschaften.
+- **Rollen:** Abteilungsleitung (alles), Trainer (Termine und Einladungen) und Materialverantwortliche. Die Leitung vergibt die Rollen in der App.
 - **Material:** Vereinsmaterial wie Rollschuhe erfassen, Kindern fest zuordnen und nach Größe, Zuordnung, Standort und Zustand filtern. Eltern sehen das Material ihres Kindes und melden selbst, wenn sie es mit nach Hause nehmen oder zurückbringen. Wer fremdes Material ausgibt, bekommt eine Warnung.
 - **Eigene Verwaltungs-Anmeldung:** Wer eine Rolle hat, legt sich selbst Benutzername und Passwort an und verwaltet auf `admin.html`. Mitglieder-Zugänge haben keine Verwaltungsrechte, Passwörter werden nur als Hash gespeichert, nach Fehlversuchen wird gesperrt.
 - **Für Eltern:** Eltern melden ihre Kinder an oder verknüpfen ein vorhandenes Kinderprofil und sagen dann für ihre Kinder zu oder ab. Eltern, Fahrer und Betreuer können ein Profil haben, ohne selbst mitzuspielen.
@@ -23,7 +23,7 @@ Der Bereich für Zu- und Absagen heißt „Bin dabei“, daher auch der Name die
 
 ## Datenschutz von Anfang an
 
-- **Keine Namenslisten durch den Vorstand:** Der Vorstand verteilt Einmal-Einladungscodes. Jedes Mitglied gibt seinen Namen und seine Mannschaften selbst ein.
+- **Keine Namenslisten durch die Abteilungsleitung:** Die Abteilungsleitung verteilt Einmal-Einladungscodes. Jedes Mitglied gibt seinen Namen und seine Mannschaften selbst ein.
 - **Selbstbestimmt:** Jedes Mitglied kann seine Angaben jederzeit ändern oder sein Profil samt allen Antworten löschen.
 - **Datensparsam:** Alte Termine werden nach einer einstellbaren Frist (Standard 365 Tage) automatisch mit allen Antworten gelöscht.
 - **Auf dem eigenen Webspace:** Alle Daten bleiben beim Verein. Es gibt keine Cloud-Dienste, kein Tracking, keine Cookies und keine Google-Schriften.

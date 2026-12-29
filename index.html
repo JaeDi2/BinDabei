@@ -249,7 +249,7 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
       <a class="chip" href="./?verwaltung" style="text-decoration:none;display:inline-flex;align-items:center">Verwaltung</a>
     </div>
     <form id="g-reg" data-g="reg">
-      <p class="small">Den Einladungscode bekommst du vom Vorstand. Er gilt nur einmal.</p>
+      <p class="small">Den Einladungscode bekommst du von der Abteilungsleitung oder deinem Trainer. Er gilt nur einmal.</p>
       <input id="r-code" autocomplete="off" autocapitalize="characters" placeholder="Einladungscode, z. B. ABCD-2345" required>
       <input id="r-name" autocomplete="name" maxlength="60" placeholder="Dein Name (so sehen ihn die anderen)" required>
       <label class="check"><input type="checkbox" id="r-player" checked> Ich spiele selbst mit (abwählen, wenn du Elternteil, Fahrer oder Betreuer bist)</label>
@@ -270,11 +270,11 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
       <input id="a-pw" type="password" autocomplete="current-password" placeholder="Passwort" required>
       <div class="err" id="a-err"></div>
       <button class="pri" type="submit">Anmelden</button>
-      <p class="small" style="text-align:center"><button type="button" class="linkbtn" data-gate="vs">Notfallzugang mit Vorstandscode</button> · <a href="./">Zur Mitglieder-App</a></p>
+      <p class="small" style="text-align:center"><button type="button" class="linkbtn" data-gate="vs">Notfallzugang mit Notfallcode</button> · <a href="./">Zur Mitglieder-App</a></p>
     </form>
     <form id="g-vs" data-g="vs" hidden>
-      <p class="small">Notfallzugang mit dem Vorstandscode aus config.php, falls niemand mit Verwaltungsrolle sich anmelden kann.</p>
-      <input id="g-vscode" type="password" autocomplete="current-password" placeholder="Vorstandscode" required>
+      <p class="small">Notfallzugang mit dem Notfallcode aus config.php, falls niemand mit Verwaltungsrolle sich anmelden kann.</p>
+      <input id="g-vscode" type="password" autocomplete="current-password" placeholder="Notfallcode" required>
       <div class="err" id="gv-err"></div>
       <button class="pri" type="submit">Weiter</button>
       <p class="small" style="text-align:center"><button type="button" class="linkbtn" data-gate="adm">Zurück zur Anmeldung</button></p>
@@ -298,7 +298,7 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
     </section>
     <section class="adm">
       <h2>Weitere Person anmelden</h2>
-      <p class="small">Zum Beispiel dein Kind. Dafür braucht es einen weiteren Einladungscode vom Vorstand oder Trainer.</p>
+      <p class="small">Zum Beispiel dein Kind. Dafür braucht es einen weiteren Einladungscode von der Abteilungsleitung oder vom Trainer.</p>
       <form id="f-reg2" class="grid">
         <label>Einladungscode<input id="r2-code" autocomplete="off" autocapitalize="characters" required></label>
         <label>Name<input id="r2-name" maxlength="60" required></label>

@@ -4,7 +4,7 @@ declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
-if (!is_file(__DIR__ . '/config.php')) { http_response_code(503); echo json_encode(['fehler' => 'config.php fehlt. Bitte config.example.php kopieren, in config.php umbenennen und den Vorstandscode eintragen.'], JSON_UNESCAPED_UNICODE); exit; }
+if (!is_file(__DIR__ . '/config.php')) { http_response_code(503); echo json_encode(['fehler' => 'config.php fehlt. Bitte config.example.php kopieren, in config.php umbenennen und den Notfallcode (Variable $VORSTANDSCODE) eintragen.'], JSON_UNESCAPED_UNICODE); exit; }
 require __DIR__ . '/config.php';
 // Standardwerte, falls eine ältere config.php diese Einstellungen noch nicht enthält
 $VORSTANDSCODE = $VORSTANDSCODE ?? '';
@@ -118,7 +118,7 @@ function publicMembers(array $s): array {
     'hasLogin' => isset($m['login'])], $s['members']));
 }
 
-if (strlen((string)$VORSTANDSCODE) < 8 || $VORSTANDSCODE === 'bitte-aendern') fail('Bitte zuerst in config.php einen eigenen Vorstandscode eintragen (mind. 8 Zeichen).', 503);
+if (strlen((string)$VORSTANDSCODE) < 8 || $VORSTANDSCODE === 'bitte-aendern') fail('Bitte zuerst in config.php einen eigenen Notfallcode ($VORSTANDSCODE) eintragen (mind. 8 Zeichen).', 503);
 
 ensureMigrated();
 
@@ -153,7 +153,7 @@ function mine(array $s, array $tokens): array {
 function loginName($v): string { return mb_strtolower(trim(is_string($v) ? $v : '')); }
 
 // ---- Rollen und Rechte ----
-// Rollen vergibt der Vorstand. Verwaltungsrechte gibt es nur über die Verwaltungs-Anmeldung (Benutzername + Passwort)
+// Rollen vergibt die Abteilungsleitung. Verwaltungsrechte gibt es nur über die Verwaltungs-Anmeldung (Benutzername + Passwort)
 // oder den Vorstandscode aus config.php (Notfallzugang), nicht über den normalen Mitglieder-Zugang.
 const ROLES = ['vorstand', 'trainer', 'material'];
 const PERMS = [
@@ -218,7 +218,7 @@ if ($method !== 'POST') fail('Nicht erlaubt.', 405);
 $in = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($in)) fail('Ungültige Anfrage.');
 $action = (string)($in['action'] ?? '');
-if ($action === 'checkAdmin') { if (!$isAdmin) fail('Falscher Vorstandscode.', 403); out(['admin' => true]); }
+if ($action === 'checkAdmin') { if (!$isAdmin) fail('Falscher Notfallcode.', 403); out(['admin' => true]); }
 if ($action === 'register' && $tokens === [] && isset($in['asChildOf'])) fail('Nicht erlaubt.', 403);
 
 $lock = fopen(LOCK, 'c');
@@ -267,7 +267,7 @@ switch ($action) {
     // Mitglied mit Rolle legt sich Benutzername und Passwort für die Verwaltungs-Anmeldung fest (nur über den eigenen Zugang).
     $id = $in['memberId'] ?? null;
     if (!validId($id) || !in_array($id, mine($s, $tokens), true) || !in_array($id, array_values(array_filter(mineMap($s, $tokens))), true)) fail('Nicht erlaubt.', 403);
-    if (!($s['members'][$id]['roles'] ?? [])) fail('Nur Mitglieder mit einer Rolle (Vorstand, Trainer, Material) brauchen einen Verwaltungs-Zugang.');
+    if (!($s['members'][$id]['roles'] ?? [])) fail('Nur Mitglieder mit einer Rolle (Abteilungsleitung, Trainer, Material) brauchen einen Verwaltungs-Zugang.');
     $user = loginName($in['user'] ?? '');
     if (preg_match('/^[a-z0-9._-]{3,30}$/', $user) !== 1) fail('Benutzername: 3 bis 30 Zeichen, nur Buchstaben a-z, Ziffern, Punkt, Strich.');
     foreach ($s['members'] as $m) if ($m['id'] !== $id && ($m['login']['user'] ?? '') === $user) fail('Dieser Benutzername ist schon vergeben.');
