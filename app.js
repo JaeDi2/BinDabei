@@ -8,7 +8,7 @@ let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f
 // Umzug von der alten Adresse: umzug/index.html gibt die Zugänge im #-Teil der Adresse mit (wird nie an den Server geschickt).
 if(location.hash.startsWith('#umzug=')){const add=decodeURIComponent(location.hash.slice(7)).split(',').filter(t=>/^[a-f0-9]{32}$/.test(t));
   tokens=[...new Set([...tokens,...add])];ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
-const APPV='5.4';
+const APPV='5.5';
 // Verwaltungsmodus (./?verwaltung bzw. admin.html): eigene Anmeldung mit Benutzername + Passwort, getrennt vom Mitglieder-Zugang.
 const ADMIN=new URLSearchParams(location.search).has('verwaltung');
 const ss={get:k=>{try{return sessionStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch(e){}}};
@@ -277,6 +277,8 @@ document.addEventListener('click',async ev=>{
   else if(b.dataset.tok!==undefined&&prof){const id=prof.dataset.mid;shown[id]=!shown[id];render()}
   else if(b.dataset.copytok)copy(tokenFor(b.dataset.copytok));
   else if(b.hasAttribute('data-delme')&&prof)confirmBtn(b,async()=>{const id=prof.dataset.mid;const r=await act({action:'deleteMe',memberId:id},'Profil gelöscht');if(r){tokens=tokens.filter(t=>t!==tokMap[id]);saveTokens();delete tokMap[id];refresh()}},'Wirklich alles löschen?');
+  else if(b.id==='ev-new'){$('#f-ev').hidden=false;b.hidden=true;$('#e-date').focus()}
+  else if(b.id==='ev-cancel'){$('#f-ev').hidden=true;$('#ev-new').hidden=false}
   else if(b.hasAttribute('data-editev')){const id=b.closest('[data-eid]').dataset.eid;editEv=editEv===id?'':id;render()}
   else if(b.dataset.delev)confirmBtn(b,()=>act({action:'deleteEvent',id:b.dataset.delev},'Termin gelöscht'));
   else if(b.dataset.delmem)confirmBtn(b,()=>act({action:'deleteMember',id:b.dataset.delmem},'Mitglied entfernt'));
@@ -342,7 +344,11 @@ document.addEventListener('submit',async ev=>{
     const base={type:$('#e-type').value,teams:tPicked(f),time:$('#e-time').value,meet:$('#e-meet').value,end:$('#e-end').value,title:$('#e-title').value.trim(),place:$('#e-place').value.trim(),note:$('#e-note').value.trim()};
     const d0=pd($('#e-date').value),rep=+$('#e-rep').value,list=[];
     for(let i=0;i<=rep;i++){const d=new Date(d0);d.setDate(d.getDate()+7*i);list.push({...base,date:ymd(d)})}
-    act({action:'addEvents',events:list},rep?(rep+1)+' Termine gespeichert':'Termin gespeichert');$('#e-title').value='';$('#e-note').value='';
+    const before=new Set(events.map(e=>e.id));
+    const j=await act({action:'addEvents',events:list},rep?(rep+1)+' Termine gespeichert':'Termin gespeichert');
+    if(j){f.reset();tBoxes('#e-teams',[]);$('#e-date').value=ymd(today());f.hidden=true;$('#ev-new').hidden=false;
+      events.filter(e=>!before.has(e.id)).forEach(e=>{const li=document.querySelector(`#adm-ev [data-eid="${e.id}"]`);if(li)li.classList.add('new')});
+      $('#adm-ev-h').scrollIntoView({behavior:'smooth',block:'start'})}
   }
 });
 $('#e-date').value=ymd(today());
