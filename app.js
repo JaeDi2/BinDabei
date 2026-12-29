@@ -8,7 +8,7 @@ let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f
 // Umzug von der alten Adresse: umzug/index.html gibt die Zugänge im #-Teil der Adresse mit (wird nie an den Server geschickt).
 if(location.hash.startsWith('#umzug=')){const add=decodeURIComponent(location.hash.slice(7)).split(',').filter(t=>/^[a-f0-9]{32}$/.test(t));
   tokens=[...new Set([...tokens,...add])];ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
-const APPV='5.11';
+const APPV='5.12';
 // Verwaltungsmodus (./?verwaltung bzw. admin.html): eigene Anmeldung mit Benutzername + Passwort, getrennt vom Mitglieder-Zugang.
 const ADMIN=new URLSearchParams(location.search).has('verwaltung');
 const ss={get:k=>{try{return sessionStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch(e){}}};
@@ -35,8 +35,16 @@ async function api(body,extra){
   const opt={headers:ADMIN?{'X-Sitzung':extra?.sess??sess,'X-Vorstandscode':extra?.vs??vs}:{'X-Zugang':(extra?.tokens||tokens).join(',')},cache:'no-store'};
   if(body){opt.method='POST';opt.headers['Content-Type']='application/json';opt.body=JSON.stringify(body)}
   let r,j={};
-  try{r=await fetch(extra?.url||'api.php',opt);j=await r.json().catch(()=>({}))}catch(e){throw{offline:true,msg:'Keine Verbindung. Bitte später erneut versuchen.'}}
-  if(!r.ok)throw{status:r.status,msg:j.fehler||j.warn||'Fehler '+r.status,warn:j.warn};
+  // Bis zu 3 Versuche, wenn der Webserver selbst ablehnt (403/429 ohne Antwort der App, also nie bei PHP angekommen)
+  // oder beim Laden die Verbindung kurz weg ist. Eigene Fehler der App (mit "fehler") werden nie wiederholt.
+  for(let n=0;;n++){
+    let net=false,own=false;
+    try{r=await fetch(extra?.url||'api.php',opt);const t=await r.text();try{j=JSON.parse(t);own=true}catch(e){j={}}}catch(e){net=true}
+    const again=n<2&&(net?!body:(!r.ok&&!own&&[403,429].includes(r.status)));
+    if(!again){if(net)throw{offline:true,msg:'Keine Verbindung. Bitte später erneut versuchen.'};break}
+    await new Promise(res=>setTimeout(res,700+n*800));
+  }
+  if(!r.ok)throw{status:r.status,msg:j.fehler||j.warn||(r.status===403?'Der Server hat kurz blockiert. Bitte noch einmal tippen.':'Fehler '+r.status),warn:j.warn};
   return j;
 }
 function showGate(){loaded=false;$('#gate').hidden=false;$('#app').hidden=$('#nav').hidden=$('#me-wrap').hidden=true;
