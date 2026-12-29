@@ -16,7 +16,7 @@ const STORE = __DIR__ . '/daten/speicher.php';
 const LOCK  = __DIR__ . '/daten/speicher.lock';
 const GUARD = "<?php exit; ?>\n";
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const APP_VERSION = '5.8';   // Programmversion (für automatisches Neuladen der Seite)
+const APP_VERSION = '5.9';   // Programmversion (für automatisches Neuladen der Seite)
 const SCHEMA = 5;          // Datenformat-Version; ältere Daten werden beim Update automatisch umgewandelt
 
 function out($data, int $status = 200): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
@@ -229,7 +229,7 @@ $me = mine($s, $tokens);
 $perms = perms($s, $me, $isAdmin);
 $canAct = actable($s, $me);
 $need = ['addEvents' => 'termine', 'deleteEvent' => 'termine', 'updateEvent' => 'termine', 'createInvites' => 'einladen', 'deleteInvite' => 'einladen',
-  'deleteMember' => 'verwaltung', 'setRoles' => 'verwaltung', 'addTeam' => 'verwaltung', 'renameTeam' => 'verwaltung', 'deleteTeam' => 'verwaltung', 'restoreMerge' => 'verwaltung', 'mergeDuplicates' => 'termine'];
+  'deleteMember' => 'verwaltung', 'setRoles' => 'verwaltung', 'addTeam' => 'verwaltung', 'renameTeam' => 'verwaltung', 'deleteTeam' => 'verwaltung', 'restoreMerge' => 'verwaltung', 'mergeDuplicates' => 'termine', 'setMemberTeams' => 'termine'];
 if (isset($need[$action]) && !in_array($need[$action], $perms, true)) { slow(); fail('Dafür fehlt dir die Berechtigung.', 403); }
 $result = ['ok' => true];
 
@@ -301,6 +301,10 @@ switch ($action) {
     break;
   case 'adminLogout':
     if ($sess !== '') unset($s['sessions'][th($sess)]);
+    break;
+  case 'setMemberTeams':
+    $mid = $in['memberId'] ?? null; if (!validId($mid) || !isset($s['members'][$mid])) fail('Dieses Mitglied gibt es nicht mehr.');
+    $s['members'][$mid]['teams'] = teamIds($s, $in['teams'] ?? []);
     break;
   case 'setRoles':
     $id = $in['memberId'] ?? null; if (!validId($id) || !isset($s['members'][$id])) fail('Dieses Mitglied gibt es nicht mehr.');

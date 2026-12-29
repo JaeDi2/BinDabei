@@ -8,7 +8,7 @@ let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f
 // Umzug von der alten Adresse: umzug/index.html gibt die Zugänge im #-Teil der Adresse mit (wird nie an den Server geschickt).
 if(location.hash.startsWith('#umzug=')){const add=decodeURIComponent(location.hash.slice(7)).split(',').filter(t=>/^[a-f0-9]{32}$/.test(t));
   tokens=[...new Set([...tokens,...add])];ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
-const APPV='5.8';
+const APPV='5.9';
 // Verwaltungsmodus (./?verwaltung bzw. admin.html): eigene Anmeldung mit Benutzername + Passwort, getrennt vom Mitglieder-Zugang.
 const ADMIN=new URLSearchParams(location.search).has('verwaltung');
 const ss={get:k=>{try{return sessionStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch(e){}}};
@@ -86,7 +86,7 @@ function render(){
     <label class="full"><button class="pri" type="submit">${loginUsers[m.id]?'Passwort ändern':'Zugang anlegen'}</button></label>
     ${loginUsers[m.id]?`<p class="full" style="margin:0"><button type="button" class="ghost del" data-rmlogin="${esc(m.id)}">Verwaltungs-Zugang löschen</button></p>`:''}
   </form>`).join('');
-  $('#sec-inv').hidden=!has('einladen');$('#sec-teams').hidden=!has('verwaltung');$('#sec-ev').hidden=!has('termine');$('#sec-mem').hidden=!has('verwaltung');$('#sec-restore').hidden=!has('verwaltung');
+  $('#sec-inv').hidden=!has('einladen');$('#sec-teams').hidden=!has('verwaltung');$('#sec-ev').hidden=!has('termine');$('#sec-mem').hidden=!has('termine');$('#mem-h').textContent=has('verwaltung')?'Mitglieder und Rollen':'Mitglieder';$('#mem-roles').hidden=!has('verwaltung');$('#sec-restore').hidden=!has('verwaltung');
   $('#sec-link').hidden=!own.length;$('#r2-child-wrap').hidden=!own.length;
   $('#l-parent-wrap').hidden=own.length<2;
   $('#l-parent').innerHTML=own.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
@@ -138,14 +138,15 @@ function render(){
   $('#sec-stats').hidden=!has('termine');
   // Untermenü der Verwaltung: immer nur ein Bereich sichtbar
   const nUp=events.filter(e=>pd(e.date)>=t0).length;
-  const SUBS=[['ev','Termine','termine',nUp],['mem','Mitglieder','verwaltung',members.length],['inv','Einladungen','einladen',invites.length],['teams','Mannschaften','verwaltung',teamsAll.length],['stats','Beteiligung','termine'],['restore','Sicherung','verwaltung']].filter(x=>has(x[2]));
+  const SUBS=[['ev','Termine','termine',nUp],['mem','Mitglieder','termine',members.length],['inv','Einladungen','einladen',invites.length],['teams','Mannschaften','verwaltung',teamsAll.length],['stats','Beteiligung','termine'],['restore','Sicherung','verwaltung']].filter(x=>has(x[2]));
   if(!SUBS.some(x=>x[0]===admSub))admSub=(SUBS[0]||[''])[0];
   $('#adm-sub').innerHTML=SUBS.length>1?SUBS.map(([k,l,,n])=>`<button type="button" data-sub="${k}" aria-current="${k===admSub}">${l}${n!==undefined?` <span class="cnt">${n}</span>`:''}</button>`).join(''):'';
   SUBS.forEach(([k])=>{if(k!==admSub)$('#sec-'+k).hidden=true});
   $('#adm-mem').innerHTML=[...members].sort((a,b)=>String(a.name).localeCompare(String(b.name),'de')).map(m=>{const info=[tNames(m.teams).join(', '),m.player===false?'spielt nicht':'',(m.guardians||[]).filter(g=>byId[g]).length?'Eltern: '+(m.guardians||[]).map(nm).filter(Boolean).join(', '):''].filter(Boolean).join(' · ');
-    return`<li class="mem" data-rmid="${esc(m.id)}"><span>${esc(m.name)}${info?`<br><small class="small">${esc(info)}</small>`:''}</span><span class="roles">${rolesAll.map(r=>`<button class="chip" data-role="${esc(r)}" aria-pressed="${(m.roles||[]).includes(r)}">${esc(ROLE_L[r]||r)}</button>`).join('')}</span><button class="ghost del" data-delmem="${esc(m.id)}">Entfernen</button></li>`}).join('')||'<li><span>Noch hat sich niemand angemeldet.</span></li>';
+    return`<li class="mem" data-rmid="${esc(m.id)}"><span>${esc(m.name)}${info?`<br><small class="small">${esc(info)}</small>`:''}</span>${has('verwaltung')?`<span class="roles">${rolesAll.map(r=>`<button class="chip" data-role="${esc(r)}" aria-pressed="${(m.roles||[]).includes(r)}">${esc(ROLE_L[r]||r)}</button>`).join('')}</span>`:''}<button class="ghost" data-mteams>Mannschaften</button>${has('verwaltung')?`<button class="ghost del" data-delmem="${esc(m.id)}">Entfernen</button>`:''}
+    ${editMem===m.id?`<form class="evedit" data-mtform style="flex-basis:100%"><fieldset class="tms"><legend>Mannschaften von ${esc(m.name)}</legend><div>${teamsAll.length?teamsAll.map(t=>`<label><input type="checkbox" value="${esc(t.id)}"${(m.teams||[]).includes(t.id)?' checked':''}>${esc(t.name)}</label>`).join(''):'<span class="small">Noch keine Mannschaften angelegt.</span>'}</div></fieldset><div class="btns"><button class="pri" type="submit">Speichern</button><button class="ghost" type="button" data-mteams>Abbrechen</button></div></form>`:''}</li>`}).join('')||'<li><span>Noch hat sich niemand angemeldet.</span></li>';
 }
-let tokMap={},visibleEv=()=>true,editEv='',evAllOpen=false,admSub=ss.get('rhf-sub')||'ev';
+let tokMap={},visibleEv=()=>true,editEv='',editMem='',evAllOpen=false,admSub=ss.get('rhf-sub')||'ev';
 const tokenFor=id=>tokMap[id]||'';
 const RIDE_TYPES=['Spiel','Turnier','Sonstiges'];
 function rel_(e){const et=e.teams||[];return members.filter(m=>m.player!==false&&(!et.length||(m.teams||[]).some(t=>et.includes(t))))}
@@ -296,6 +297,7 @@ document.addEventListener('click',async ev=>{
     if(!apply){out.innerHTML=list?`In der Sicherung fehlen im aktuellen Stand: <b>${esc(list)}</b>.<div class="btns" style="margin-top:8px"><button class="pri" type="button" id="rs-apply">Jetzt übernehmen</button></div>`:'Die Sicherung enthält nichts, was im aktuellen Stand fehlt.'}
     else{out.innerHTML=list?`Übernommen: <b>${esc(list)}</b>. Eine Sicherungskopie des vorherigen Stands liegt im Ordner daten.`:'Nichts zu übernehmen.';toast('Daten übernommen');await refresh();if(perms.includes('material'))loadInv()}}
   else if(b.id==='dup-merge'){confirmBtn(b,async()=>{const j=await act({action:'mergeDuplicates',apply:true});if(j)toast(j.merged+' doppelte Termine zusammengeführt')},'Wirklich zusammenführen?')}
+  else if(b.hasAttribute('data-mteams')){const id=b.closest('[data-rmid]').dataset.rmid;editMem=editMem===id?'':id;render()}
   else if(b.id==='adm-ev-more'){evAllOpen=!evAllOpen;render()}
   else if(b.dataset.sub){admSub=b.dataset.sub;ss.set('rhf-sub',admSub);render();window.scrollTo({top:$('#v-adm').getBoundingClientRect().top+scrollY-8})}
   else if(b.id==='ev-new'){$('#f-ev').hidden=false;b.hidden=true;$('#e-date').focus()}
@@ -343,6 +345,7 @@ document.addEventListener('submit',async ev=>{
     try{const j=await api(null,{tokens:[t],vs:''});if(!(j.me||[]).length)throw{msg:'Code unbekannt.'};if(!tokens.includes(t))tokens.push(t);saveTokens();refresh()}catch(e){$('#t-err').textContent=e.status===401?'Diesen Zugangscode gibt es nicht.':e.msg}}
   else if(f.id==='g-vs'){const v=$('#g-vscode').value,err=$('#gv-err');err.textContent='';
     try{await api({action:'checkAdmin'},{vs:v,sess:''});vs=v;ss.set('rhf-vs',vs);f.reset();await refresh();toast('Notfallzugang aktiv')}catch(e){err.textContent=e.msg}}
+  else if(f.hasAttribute('data-mtform')){const id=f.closest('[data-rmid]').dataset.rmid;editMem='';act({action:'setMemberTeams',memberId:id,teams:tPicked(f)},'Mannschaften gespeichert')}
   else if(f.hasAttribute('data-evedit')){const g=k=>f.querySelector(`[name=${k}]`);const id=f.closest('[data-eid]').dataset.eid;editEv='';
     act({action:'updateEvent',id,type:g('type').value,teams:tPicked(f),date:g('date').value,time:g('time').value,meet:g('meet').value,end:g('end').value,title:g('title').value.trim(),place:g('place').value.trim(),note:g('note').value.trim(),cancelled:g('cancelled').checked},'Termin geändert')}
   else if(f.hasAttribute('data-offer')){const art=f.closest('[data-ev]'),g=k=>f.querySelector(`[name=${k}]`);

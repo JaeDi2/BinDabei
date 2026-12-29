@@ -429,9 +429,9 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
       <div id="rs-out" class="small"></div>
     </section>
     <section class="adm" id="sec-mem">
-      <h2>Mitglieder und Rollen</h2>
-      <p class="small">Mitglieder melden sich selbst an. Hier vergebt ihr Rollen oder entfernt jemanden, zum Beispiel nach einem Austritt.</p>
-      <ul class="small" style="margin:6px 0 0;padding-left:18px"><li><b>Abteilungsleitung:</b> alles, auch Rollen, Mannschaften und Mitglieder</li><li><b>Trainer:</b> Termine anlegen und Einladungscodes erzeugen</li><li><b>Material:</b> Vereinsmaterial verwalten, Mitnahme und Rückgabe</li></ul>
+      <h2 id="mem-h">Mitglieder und Rollen</h2>
+      <p class="small">Mitglieder melden sich selbst an und wählen ihre Mannschaften. Unter „Mannschaften“ könnt ihr die Zuordnung hier auch selbst ändern.</p>
+      <ul id="mem-roles" class="small" style="margin:6px 0 0;padding-left:18px"><li><b>Abteilungsleitung:</b> alles, auch Rollen, Mannschaften und Mitglieder</li><li><b>Trainer:</b> Termine anlegen, Einladungscodes erzeugen und Mitglieder Mannschaften zuordnen</li><li><b>Material:</b> Vereinsmaterial verwalten, Mitnahme und Rückgabe</li></ul>
       <ul class="rows" id="adm-mem"></ul>
     </section>
     <p style="text-align:center"><button class="ghost" id="adm-logout" hidden>Abmelden</button> <a class="ghost" id="to-app" href="./" hidden>Zur Mitglieder-App</a></p>
@@ -440,6 +440,6 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
   
 </div></main>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js?v=5.8"></script>
+<script src="app.js?v=5.9"></script>
 </body>
 </html>
