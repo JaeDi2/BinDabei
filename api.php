@@ -16,7 +16,7 @@ const STORE = __DIR__ . '/daten/speicher.php';
 const LOCK  = __DIR__ . '/daten/speicher.lock';
 const GUARD = "<?php exit; ?>\n";
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const APP_VERSION = '5.7';   // Programmversion (für automatisches Neuladen der Seite)
+const APP_VERSION = '5.8';   // Programmversion (für automatisches Neuladen der Seite)
 const SCHEMA = 5;          // Datenformat-Version; ältere Daten werden beim Update automatisch umgewandelt
 
 function out($data, int $status = 200): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
@@ -229,7 +229,7 @@ $me = mine($s, $tokens);
 $perms = perms($s, $me, $isAdmin);
 $canAct = actable($s, $me);
 $need = ['addEvents' => 'termine', 'deleteEvent' => 'termine', 'updateEvent' => 'termine', 'createInvites' => 'einladen', 'deleteInvite' => 'einladen',
-  'deleteMember' => 'verwaltung', 'setRoles' => 'verwaltung', 'addTeam' => 'verwaltung', 'renameTeam' => 'verwaltung', 'deleteTeam' => 'verwaltung', 'restoreMerge' => 'verwaltung'];
+  'deleteMember' => 'verwaltung', 'setRoles' => 'verwaltung', 'addTeam' => 'verwaltung', 'renameTeam' => 'verwaltung', 'deleteTeam' => 'verwaltung', 'restoreMerge' => 'verwaltung', 'mergeDuplicates' => 'termine'];
 if (isset($need[$action]) && !in_array($need[$action], $perms, true)) { slow(); fail('Dafür fehlt dir die Berechtigung.', 403); }
 $result = ['ok' => true];
 
@@ -470,6 +470,32 @@ switch ($action) {
       $s['inventory'][$iid]['checkout'] = null;
     }
     break;
+  case 'mergeDuplicates':
+    // Gleiche Termine (Datum, Beginn, Art, Mannschaften) zu einem zusammenführen. Antworten, Fahrten und Mitbringlisten wandern mit.
+    $groups = [];
+    foreach ($s['events'] as $e) { $tm = $e['teams'] ?? []; sort($tm);
+      $groups[$e['date'] . '|' . ($e['time'] ?? '') . '|' . ($e['type'] ?? '') . '|' . implode(',', $tm)][] = $e['id']; }
+    $score = function ($id) use ($s) { $e = $s['events'][$id]; $p = 0;
+      foreach (['meet', 'end', 'title', 'place', 'note'] as $k) if (($e[$k] ?? '') !== '') $p += 10;
+      foreach ($s['answers'] as $a) if ($a['eventId'] === $id && ($a['status'] ?? '') !== '') $p++;
+      return $p; };
+    $merged = 0; $list = [];
+    foreach ($groups as $ids) { if (count($ids) < 2) continue;
+      usort($ids, fn($a, $b) => $score($b) <=> $score($a)); $keep = array_shift($ids); $ke = $s['events'][$keep];
+      $list[] = ['date' => $ke['date'], 'time' => $ke['time'] ?? '', 'title' => $ke['title'] ?: $ke['type'], 'n' => count($ids)];
+      if (empty($in['apply'])) { $merged += count($ids); continue; }
+      foreach ($ids as $dup) { $de = $s['events'][$dup];
+        foreach (['meet', 'end', 'title', 'place', 'note'] as $k) if (($ke[$k] ?? '') === '' && ($de[$k] ?? '') !== '') $ke[$k] = $de[$k];
+        foreach ($s['answers'] as $k => $a) if ($a['eventId'] === $dup) {
+          $nk = $keep . '_' . $a['memberId']; $cur = $s['answers'][$nk] ?? null;
+          if (!$cur || ($cur['status'] ?? '') === '' || ($a['at'] ?? 0) > ($cur['at'] ?? 0)) { $a['eventId'] = $keep; $s['answers'][$nk] = $a; }
+          unset($s['answers'][$k]); }
+        foreach (['rides', 'bring'] as $sec) foreach ($s[$sec] as $k => $x) if ($x['eventId'] === $dup) $s[$sec][$k]['eventId'] = $keep;
+        unset($s['events'][$dup]); $merged++; }
+      $s['events'][$keep] = $ke; }
+    $result['merged'] = $merged; $result['groups'] = $list;
+    if (empty($in['apply'])) { flock($lock, LOCK_UN); out($result); }
+    break;
   case 'restoreMerge':
     // Daten aus einer Sicherung ergänzen: Nur was es im aktuellen Stand nicht gibt, wird übernommen. Nichts wird überschrieben.
     $b = $in['backup'] ?? null;
@@ -494,9 +520,15 @@ switch ($action) {
       $x['teams'] = $remap($x['teams'] ?? []);
       $t['members'][$x['id']] = $x; $n['members']++;
     }
-    foreach ($b['events'] as $x) if ($ok($x) && !isset($t['events'][$x['id']]) && validDate($x['date'] ?? null)) { $x['teams'] = $remap($x['teams'] ?? []); $t['events'][$x['id']] = $x; $n['events']++; }
-    foreach ($b['answers'] as $k => $x) if (is_array($x) && !isset($t['answers'][$k]) && isset($t['events'][$x['eventId'] ?? ''], $t['members'][$x['memberId'] ?? ''])) { $t['answers'][$k] = $x; $n['answers']++; }
-    foreach (['rides', 'bring'] as $sec) foreach ($b[$sec] as $x) if ($ok($x) && !isset($t[$sec][$x['id']]) && isset($t['events'][$x['eventId'] ?? ''])) { $t[$sec][$x['id']] = $x; $n[$sec]++; }
+    $evKey = function ($e) { $tm = $e['teams'] ?? []; sort($tm); return $e['date'] . '|' . ($e['time'] ?? '') . '|' . ($e['type'] ?? '') . '|' . implode(',', $tm); };
+    $evKeys = []; foreach ($t['events'] as $e) $evKeys[$evKey($e)] = $e['id'];
+    $evMap = [];
+    foreach ($b['events'] as $x) if ($ok($x) && !isset($t['events'][$x['id']]) && validDate($x['date'] ?? null)) { $x['teams'] = $remap($x['teams'] ?? []);
+      $k = $evKey($x); if (isset($evKeys[$k])) { $evMap[$x['id']] = $evKeys[$k]; continue; } // gleicher Termin schon vorhanden: Antworten dorthin
+      $t['events'][$x['id']] = $x; $evKeys[$k] = $x['id']; $n['events']++; }
+    foreach ($b['answers'] as $x) { if (!is_array($x)) continue; $x['eventId'] = $evMap[$x['eventId'] ?? ''] ?? ($x['eventId'] ?? ''); $k = $x['eventId'] . '_' . ($x['memberId'] ?? '');
+      if (!isset($t['answers'][$k]) && isset($t['events'][$x['eventId']], $t['members'][$x['memberId'] ?? ''])) { $t['answers'][$k] = $x; $n['answers']++; } }
+    foreach (['rides', 'bring'] as $sec) foreach ($b[$sec] as $x) if ($ok($x) && !isset($t[$sec][$x['id']]) && isset($t['events'][$x['eventId'] = $evMap[$x['eventId'] ?? ''] ?? ($x['eventId'] ?? '')])) { $t[$sec][$x['id']] = $x; $n[$sec]++; }
     $nums = array_map(fn($x) => mb_strtolower($x['inventoryNumber'] ?? ''), $t['inventory']);
     foreach ($b['inventory'] as $x) if ($ok($x) && !isset($t['inventory'][$x['id']]) && !in_array(mb_strtolower($x['inventoryNumber'] ?? ''), $nums, true)) {
       if (($x['assignedMemberId'] ?? null) !== null && !isset($t['members'][$x['assignedMemberId']])) $x['assignedMemberId'] = null;
