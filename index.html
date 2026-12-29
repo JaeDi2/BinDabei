@@ -10,6 +10,7 @@
 <meta name="theme-color" content="#9b0103">
 <link rel="icon" type="image/png" href="bilder/favicon.png">
 <link rel="apple-touch-icon" href="bilder/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <style>
 /* VOICE: kurz, freundlich, Vereinsheim-Ton; man soll in 3 Sekunden zu- oder absagen.
    IDEA: der Aushang an der Hallentür – eine Spalte Termine, jeder mit Datumsblock wie eine Anzeigetafel.
@@ -302,6 +303,12 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
   </div>
   <div id="v-prof" data-v="prof" hidden>
     <section class="adm"><h2>Mein Profil</h2><div id="profiles"></div></section>
+    <section class="adm" id="sec-push">
+      <h2>Erinnerung</h2>
+      <p class="small">Fehlt am Tag vor einem Training oder Termin um 10 Uhr noch deine Antwort (oder die deines Kindes), bekommst du eine Mitteilung auf dieses Gerät. Für die Mitteilung speichern wir nur eine technische Geräteadresse, keine Telefonnummer.</p>
+      <div id="push-box"></div>
+      <form id="f-mail" class="grid" style="margin-top:14px"><label class="full">Zusätzlich per E-Mail (freiwillig)<input id="m-mail" type="email" maxlength="120" autocomplete="email" placeholder="deine@adresse.de"></label><p class="full small" style="margin:0">Die Adresse siehst nur du. Sie dient nur den Erinnerungen. Feld leeren und speichern löscht sie.</p><label class="full"><button class="ghost" type="submit">E-Mail speichern</button></label></form>
+    </section>
     <section class="adm" id="sec-mymat" hidden>
       <h2>Mein Vereinsmaterial</h2>
       <p class="small">Dieses Material ist dir oder deinem Kind fest zugeordnet.</p>
@@ -460,6 +467,6 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
   
 </div></main>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js?v=5.17"></script>
+<script src="app.js?v=5.18"></script>
 </body>
 </html>

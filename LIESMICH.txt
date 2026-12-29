@@ -127,3 +127,24 @@ add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style
 
 HSTS (Strict-Transport-Security) steht bewusst auf 1 Tag. Läuft alles ein paar
 Wochen ohne Probleme, kann max-age=31536000 (1 Jahr) eingetragen werden.
+
+ERINNERUNGEN (Push-Mitteilung, freiwillig auch E-Mail)
+
+Mitglieder schalten die Erinnerung selbst unter „Mein Profil“ ein. Fehlt am Tag vor
+einem Termin noch eine Antwort (auch die der eigenen Kinder), kommt ab 10 Uhr eine
+Mitteilung. Abgesagte Termine und Termine anderer Gruppen zählen nicht.
+Auf dem iPhone geht das nur, wenn die Teamkabine auf dem Home-Bildschirm liegt.
+
+Einmalig in Plesk einrichten (Websites & Domains > teamkabine... > „Geplante Aufgaben“):
+1. „Aufgabe hinzufügen“, Aufgabentyp „PHP-Skript ausführen“.
+2. Skriptpfad: den Ordner der Teamkabine wählen und darin erinnerung.php.
+   PHP-Version wie die Website (8.4).
+3. Ausführen: „Stündlich“ (das Skript verschickt nur einmal am Tag, ab 10 Uhr).
+4. Benachrichtigung: „Nicht benachrichtigen“, speichern.
+5. Zum Testen „Jetzt ausführen“: Vor 10 Uhr steht im Ergebnis „Noch nicht 10 Uhr.“,
+   danach „Erinnerungen verschickt: …“.
+
+E-Mail (freiwillig): In config.php $ERINNERUNG_ABSENDER mit einer Adresse eurer
+Domain eintragen, z. B. teamkabine@rollhockey-falkensee.de. Ohne Eintrag gehen nur
+Push-Mitteilungen raus. Die Schlüssel für die Mitteilungen erzeugt die App selbst
+(Datei daten/push.php, nie ins Repo).

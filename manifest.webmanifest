@@ -1,0 +1,10 @@
+{
+  "name": "Teamkabine",
+  "short_name": "Teamkabine",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f5f9",
+  "theme_color": "#9b0103",
+  "icons": [{ "src": "bilder/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }]
+}

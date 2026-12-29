@@ -9,6 +9,7 @@ header('X-Frame-Options: DENY');
 if (!is_file(__DIR__ . '/config.php')) { http_response_code(503); echo json_encode(['fehler' => 'config.php fehlt. Bitte config.example.php kopieren, in config.php umbenennen und den Notfallcode (Variable $VORSTANDSCODE) eintragen.'], JSON_UNESCAPED_UNICODE); exit; }
 require __DIR__ . '/config.php';
 require __DIR__ . '/sperre.php';
+require __DIR__ . '/push.php';
 // Standardwerte, falls eine ältere config.php diese Einstellungen noch nicht enthält
 $VORSTANDSCODE = $VORSTANDSCODE ?? '';
 $VEREINSNAME = str($VEREINSNAME ?? 'Rollhockey Falkensee', 60);
@@ -19,7 +20,7 @@ const STORE = __DIR__ . '/daten/speicher.php';
 const LOCK  = __DIR__ . '/daten/speicher.lock';
 const GUARD = "<?php exit; ?>\n";
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const APP_VERSION = '5.17';   // Programmversion (für automatisches Neuladen der Seite)
+const APP_VERSION = '5.18';   // Programmversion (für automatisches Neuladen der Seite)
 const SCHEMA = 5;          // Datenformat-Version; ältere Daten werden beim Update automatisch umgewandelt
 
 function out($data, int $status = 200): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
@@ -215,6 +216,9 @@ if ($method === 'GET') {
   // Eigene Benutzernamen (nur für Profile, deren Zugang auf diesem Gerät liegt), damit "Mein Profil" sie anzeigen kann.
   $lu = []; foreach (array_filter(mineMap($s, $tokens)) as $id) if (isset($s['members'][$id]['login'])) $lu[$id] = $s['members'][$id]['login']['user'];
   if ($lu) $res['loginUsers'] = $lu;
+  // E-Mail für Erinnerungen: nur die eigene, nur auf dem eigenen Gerät sichtbar.
+  $em = []; foreach (array_filter(mineMap($s, $tokens)) as $id) if (!empty($s['members'][$id]['remindEmail'])) $em[$id] = $s['members'][$id]['remindEmail'];
+  $res['remindEmails'] = (object)$em;
   if ($sess !== '' && ($x = $s['sessions'][th($sess)] ?? null) && in_array($x['memberId'], $me, true)) $res['sessionMember'] = $x['memberId'];
   // Material, das den eigenen Profilen oder den eigenen Kindern fest zugeordnet ist (für Eltern sichtbar).
   $acts = actable($s, $me); $mi = [];
@@ -222,6 +226,7 @@ if ($method === 'GET') {
     $mi[] = ['id' => $it['id'], 'checkout' => $it['checkout'] ?? null, 'color' => $it['color'] ?? '', 'inventoryNumber' => $it['inventoryNumber'], 'category' => $it['category'] ?? '', 'name' => $it['name'], 'size' => $it['size'] ?? '',
       'condition' => $it['condition'] ?? '', 'location' => $it['location'] ?? '', 'assignedMemberId' => $it['assignedMemberId']];
   $res['myInventory'] = $mi;
+  if (($_GET['action'] ?? '') === 'pushKey') { try { $d = pushWith(fn() => false); out(['key' => $d['vapid']['pub']]); } catch (Throwable $e) { fail('Mitteilungen sind auf diesem Server nicht möglich.', 500); } }
   if (in_array('einladen', $perms, true)) { $inv = array_values($s['invites']); usort($inv, fn($a, $b) => $b['created'] <=> $a['created']); $res['invites'] = $inv; }
   out($res);
 }
@@ -631,6 +636,34 @@ switch ($action) {
       if (is_file(STORE) && !copy(STORE, $backup)) fail('Sicherungskopie konnte nicht angelegt werden. Es wurde nichts verändert.', 500);
       $s = $t;
     }
+    break;
+  // ---- Erinnerungen per Push-Mitteilung ----
+  case 'pushSubscribe':
+    // Gerät meldet sich für Erinnerungen an. Gespeichert werden nur die technische Geräteadresse und die IDs der eigenen Profile/Kinder.
+    $sub = $in['sub'] ?? null; if (!validPushSub($sub)) fail('Ungültige Anmeldung für Mitteilungen.');
+    if (!$canAct) fail('Nicht angemeldet.', 401);
+    $origin = 'https://' . preg_replace('/[^a-z0-9.\-:]/i', '', (string)($_SERVER['HTTP_HOST'] ?? ''));
+    pushWith(function (&$d) use ($sub, $canAct, $origin) { $d['subs'][hash('sha256', $sub['endpoint'])] = ['endpoint' => $sub['endpoint'], 'p256dh' => $sub['p256dh'], 'auth' => $sub['auth'], 'members' => $canAct, 'origin' => $origin, 'updated' => time()]; if (count($d['subs']) > 1000) array_shift($d['subs']); return true; });
+    break;
+  case 'setRemindEmail':
+    // Freiwillig: E-Mail-Adresse für Erinnerungen. Nur für eigene Profile, leer = löschen.
+    $id = $in['memberId'] ?? null; if (!validId($id) || !in_array($id, array_filter(mineMap($s, $tokens)), true)) fail('Nicht erlaubt.', 403);
+    $mail = trim((string)($in['email'] ?? ''));
+    if ($mail === '') unset($s['members'][$id]['remindEmail']);
+    elseif (mb_strlen($mail) > 120 || !filter_var($mail, FILTER_VALIDATE_EMAIL)) fail('Diese E-Mail-Adresse sieht nicht richtig aus.');
+    else $s['members'][$id]['remindEmail'] = $mail;
+    break;
+  case 'pushUnsubscribe':
+    $ep = (string)($in['endpoint'] ?? '');
+    pushWith(function (&$d) use ($ep) { unset($d['subs'][hash('sha256', $ep)]); return true; });
+    break;
+  case 'pushTest':
+    $ep = (string)($in['endpoint'] ?? ''); $code = 0;
+    pushWith(function (&$d) use ($ep, $canAct, &$code, $s) {
+      $x = $d['subs'][hash('sha256', $ep)] ?? null; if (!$x || !array_intersect($x['members'], $canAct)) return false;
+      $code = pushSend($d['vapid'], $x, ['title' => 'Teamkabine', 'body' => 'So sieht deine Erinnerung aus. Am Tag vor einem Termin um 10 Uhr, wenn noch eine Antwort fehlt.', 'url' => './'], ((string)($GLOBALS['ERINNERUNG_KONTAKT'] ?? '') ?: $x['origin']));
+      if ($code === 404 || $code === 410) { unset($d['subs'][hash('sha256', $ep)]); return true; } return false; });
+    if ($code < 200 || $code >= 300) fail('Die Test-Mitteilung kam nicht an (' . $code . '). Bitte Erinnerung aus- und wieder einschalten.', 502);
     break;
   default:
     fail('Unbekannte Aktion.');

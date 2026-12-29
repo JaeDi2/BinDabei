@@ -8,7 +8,7 @@ let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f
 // Umzug von der alten Adresse: umzug/index.html gibt die Zugänge im #-Teil der Adresse mit (wird nie an den Server geschickt).
 if(location.hash.startsWith('#umzug=')){const add=decodeURIComponent(location.hash.slice(7)).split(',').filter(t=>/^[a-f0-9]{32}$/.test(t));
   tokens=[...new Set([...tokens,...add])];ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
-const APPV='5.17';
+const APPV='5.18';
 // Verwaltungsmodus (./?verwaltung bzw. admin.html): eigene Anmeldung mit Benutzername + Passwort, getrennt vom Mitglieder-Zugang.
 const ADMIN=new URLSearchParams(location.search).has('verwaltung');
 try{sessionStorage.removeItem('rhf-vs')}catch(e){} // früher lag hier der Notfallcode; jetzt nur noch eine befristete Sitzung
@@ -16,7 +16,7 @@ const ss={get:k=>{try{return sessionStorage.getItem(k)||''}catch(e){return''}},s
 let sess=ADMIN?ss.get('rhf-sess'):'';
 const setClub=c=>{if(!c)return;$('#club').textContent=c;document.title='Teamkabine · '+c};
 const ROLE_L={vorstand:'Abteilungsleitung',trainer:'Trainer',material:'Material'};
-let teamsAll=[],teamSet=false,vs='',loginUsers={},sessMember='',myInv=[],invItems=[],rides=[],bring=[],openX={},invF={cat:'',size:'',asg:'',loc:'',cond:'',q:'',old:false},invEdit=null,me=ls.get('rhf-me'),myIds=[],events=[],members=[],answers=[],invites=[],admin=false,perms=[],actAs=[],rolesAll=['vorstand','trainer','material'],showPast=false,team='',loaded=false,view='list',shown={};
+let remindEmails={},teamsAll=[],teamSet=false,vs='',loginUsers={},sessMember='',myInv=[],invItems=[],rides=[],bring=[],openX={},invF={cat:'',size:'',asg:'',loc:'',cond:'',q:'',old:false},invEdit=null,me=ls.get('rhf-me'),myIds=[],events=[],members=[],answers=[],invites=[],admin=false,perms=[],actAs=[],rolesAll=['vorstand','trainer','material'],showPast=false,team='',loaded=false,view='list',shown={};
 const saveTokens=()=>ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');
 const pd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
 const today=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
@@ -57,10 +57,10 @@ async function refresh(){
   try{
     const j=await api();
     if(j.version&&j.version!==APPV){let done='';try{done=sessionStorage.getItem('rhf-rl')||''}catch(e){}if(done!==j.version){try{sessionStorage.setItem('rhf-rl',j.version)}catch(e){}location.reload();return}}
-    setClub(j.club);teamsAll=j.teams||[];events=j.events||[];members=j.members||[];answers=j.answers||[];invites=j.invites||[];admin=!!j.admin;myIds=j.me||[];perms=j.perms||(admin?['verwaltung','termine','einladen','material']:[]);actAs=j.actAs||myIds;rolesAll=j.roles||rolesAll;myInv=j.myInventory||[];rides=j.rides||[];bring=j.bring||[];loginUsers=j.loginUsers||{};sessMember=j.sessionMember||'';
+    setClub(j.club);teamsAll=j.teams||[];events=j.events||[];members=j.members||[];answers=j.answers||[];invites=j.invites||[];admin=!!j.admin;myIds=j.me||[];perms=j.perms||(admin?['verwaltung','termine','einladen','material']:[]);actAs=j.actAs||myIds;rolesAll=j.roles||rolesAll;myInv=j.myInventory||[];rides=j.rides||[];bring=j.bring||[];loginUsers=j.loginUsers||{};remindEmails=j.remindEmails||{};if(document.activeElement!==$('#m-mail'))$('#m-mail').value=remindEmails[myIds[0]]||'';$('#f-mail').hidden=!myIds.length;sessMember=j.sessionMember||'';
     tokMap={};(j.meMap||[]).forEach((id,i)=>{if(id)tokMap[id]=tokens[i]});
     if(j.meMap&&j.meMap.some(x=>!x)){tokens=tokens.filter((t,i)=>j.meMap[i]);saveTokens()}
-    if(!loaded){loaded=true;$('#gate').hidden=true;$('#app').hidden=$('#nav').hidden=false;if(ADMIN)setView(perms.includes('termine')||perms.includes('verwaltung')?'adm':perms.includes('material')?'mat':'list')}
+    if(!loaded){loaded=true;setTimeout(pushInit,0);$('#gate').hidden=true;$('#app').hidden=$('#nav').hidden=false;if(ADMIN)setView(perms.includes('termine')||perms.includes('verwaltung')?'adm':perms.includes('material')?'mat':'list')}
     if(ADMIN&&perms.includes('material'))loadInv();
     status('');render();
   }catch(e){
@@ -367,6 +367,7 @@ document.addEventListener('submit',async ev=>{
   if(f.id==='g-reg')register($('#r-code').value,$('#r-name').value.trim(),tPicked(f),$('#r-err'),{player:$('#r-player').checked});
   else if(f.id==='f-reg2'){const asChildOf=myIds.length&&$('#r2-child').checked?($('#l-parent').value||myIds[0]):null;
     if(await register($('#r2-code').value,$('#r2-name').value.trim(),tPicked(f),$('#r2-err'),{asChildOf})){f.reset();tBoxes('#r2-teams',[])}}
+  else if(f.id==='f-mail'){const v=$('#m-mail').value.trim();await act({action:'setRemindEmail',memberId:myIds[0],email:v},v?'E-Mail gespeichert':'E-Mail gelöscht')}
   else if(f.id==='f-link'){$('#l-err').textContent='';try{await api({action:'linkChild',parentId:$('#l-parent').value||myIds[0],childToken:$('#l-code').value.trim()});f.reset();toast('Kind verknüpft');refresh()}catch(e){$('#l-err').textContent=e.msg}}
   else if(f.id==='g-token'){const t=$('#t-code').value.trim().toLowerCase();$('#t-err').textContent='';
     // Kurzer Einmal-Code aus einem Anmeldelink (z. B. AB12-CD34)?
@@ -421,6 +422,32 @@ document.addEventListener('submit',async ev=>{
   }
 });
 $('#e-date').value=ymd(today());
+// ---- Erinnerung per Push-Mitteilung ----
+const PUSH_OK='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let pushSub=null,pushBusy=false,pushStarted=false;
+const subJson=x=>{const j=x.toJSON();return{endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth}};
+const b64key=k=>{const s=atob(k.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-k.length%4)%4));return Uint8Array.from(s,c=>c.charCodeAt(0))};
+async function pushInit(){if(pushStarted||ADMIN)return;pushStarted=true;
+  if(PUSH_OK)try{const reg=await navigator.serviceWorker.register('sw.js');pushSub=await reg.pushManager.getSubscription();
+    // Bei jedem Start auffrischen, damit neu verknüpfte Kinder mit erinnert werden.
+    if(pushSub&&Notification.permission==='granted')api({action:'pushSubscribe',sub:subJson(pushSub)}).catch(()=>{})}catch(e){}
+  pushUI()}
+function pushUI(){const box=$('#push-box');if(!box)return;let h;
+  if(!PUSH_OK)h=`<p class="hint">${IOS?'Auf dem iPhone geht das nur, wenn die Teamkabine auf dem Home-Bildschirm liegt: In Safari unten auf „Teilen“ tippen, dann auf „Zum Home-Bildschirm“. Danach die Teamkabine über das neue Symbol öffnen und hier die Erinnerung einschalten.':'Dieser Browser kann leider keine Mitteilungen empfangen.'}</p>`;
+  else if(Notification.permission==='denied')h='<p class="hint">Mitteilungen sind für die Teamkabine blockiert. Du kannst sie in den Einstellungen deines Handys oder Browsers wieder erlauben.</p>';
+  else if(pushSub)h='<p><b>Die Erinnerung ist auf diesem Gerät eingeschaltet.</b></p><div class="btns"><button class="ghost" id="push-test">Test-Mitteilung senden</button><button class="ghost" id="push-off">Ausschalten</button></div>';
+  else h='<div class="btns"><button class="pri" id="push-on">Erinnerung einschalten</button></div>';
+  box.innerHTML=h}
+$('#push-box').addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b||pushBusy)return;pushBusy=true;
+  try{if(b.id==='push-on'){const p=await Notification.requestPermission();if(p!=='granted'){pushUI();return}
+      const reg=await navigator.serviceWorker.ready,k=await api(null,{url:'api.php?action=pushKey'});
+      pushSub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64key(k.key)});
+      await api({action:'pushSubscribe',sub:subJson(pushSub)});toast('Erinnerung eingeschaltet')}
+    else if(b.id==='push-off'){if(pushSub){await api({action:'pushUnsubscribe',endpoint:pushSub.endpoint}).catch(()=>{});await pushSub.unsubscribe().catch(()=>{})}pushSub=null;toast('Erinnerung ausgeschaltet')}
+    else if(b.id==='push-test'){await api({action:'pushTest',endpoint:pushSub.endpoint});toast('Test-Mitteilung verschickt')}}
+  catch(e){toast(e.msg||'Das hat nicht geklappt. Bitte später noch einmal versuchen.')}
+  finally{pushBusy=false;pushUI()}});
 function waSync(){$('#wa-kind [data-vw]').hidden=$('#wa-kind [data-vw]').disabled=!perms.includes('verwaltung');if($('#wa-kind').value==='tr'&&!perms.includes('verwaltung'))$('#wa-kind').value='pl';const k=$('#wa-kind').value;$('#wa-kids-wrap').hidden=k!=='fam';$('#wa-child-wrap').hidden=k!=='par'||!perms.includes('verwaltung');if(k==='par'&&perms.includes('verwaltung'))$('#wa-child').innerHTML='<option value="">(später selbst verknüpfen)</option>'+[...members].filter(m=>m.player!==false).sort((a,b)=>String(a.name).localeCompare(String(b.name),'de')).map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}
 $('#wa-kind').addEventListener('change',waSync);
 $('#r-player').addEventListener('change',()=>{$('#r-name').placeholder=$('#r-player').checked?'Dein Name (so sehen ihn die anderen)':'Dein eigener Name, nicht der deines Kindes'});

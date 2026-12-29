@@ -4,3 +4,4 @@ daten/speicher*
 daten/sicherung*
 daten/*.tmp
 daten/sperre*
+daten/push*
