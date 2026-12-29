@@ -8,7 +8,7 @@ let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f
 // Umzug von der alten Adresse: umzug/index.html gibt die Zugänge im #-Teil der Adresse mit (wird nie an den Server geschickt).
 if(location.hash.startsWith('#umzug=')){const add=decodeURIComponent(location.hash.slice(7)).split(',').filter(t=>/^[a-f0-9]{32}$/.test(t));
   tokens=[...new Set([...tokens,...add])];ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
-const APPV='5.12';
+const APPV='5.13';
 // Verwaltungsmodus (./?verwaltung bzw. admin.html): eigene Anmeldung mit Benutzername + Passwort, getrennt vom Mitglieder-Zugang.
 const ADMIN=new URLSearchParams(location.search).has('verwaltung');
 const ss={get:k=>{try{return sessionStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch(e){}}};
@@ -383,12 +383,12 @@ document.addEventListener('submit',async ev=>{
   else if(f.id==='f-wa'){const fam=$('#wa-kind').value==='fam',par=$('#wa-kind').value==='par',kids=fam?+$('#wa-kids').value:0;
     const j=await act({action:'createInvites',count:1+kids,note:fam?'WhatsApp Familie':par?'WhatsApp Elternteil':'WhatsApp Spieler'});if(!j)return;
     const c=j.codes.map(fmtCode),url=location.origin+location.pathname.replace(/[^/]*$/,''),exp=(invites.find(i=>i.code===j.codes[0])||{}).expires,bis=exp?new Date(exp*1000).toLocaleDateString('de-DE'):'';
-    const L=[`Hallo! Wir nutzen ab sofort die Teamkabine, unsere App für Training, Termine und mehr. So meldest du dich an:`,'',
-      `1. Öffne diesen Link: ${url}?code=${c[0]}`,`   (dein Code: ${c[0]})`];
-    if(par){L.splice(L.length,0,`2. Gib deinen Namen ein und nimm den Haken bei „Ich spiele selbst mit“ heraus.`,'',`Wir verknüpfen dich anschließend mit deinem Kind. Wenn dein Kind auf seinem Handy angemeldet ist, geht es auch selbst: Unter „Mein Profil“ beim Kind auf „Zugangscode für weiteres Gerät“ tippen und den Code bei dir unter „Mein Profil“ > „Kind verknüpfen“ eingeben.`)}
+    const L=[`Hallo! Wir haben jetzt unsere eigene App: die Teamkabine, für Training, Termine und alles rund um die Abteilung.`,'',`Warum eine eigene App? Sie gehört der Abteilung selbst und läuft auf unserer eigenen Vereinsseite. Es gibt keine Werbung und kein Tracking, und deine Daten werden nicht weitergegeben. Sie dienen nur der Organisation in unserer Abteilung. Dein Profil und deine Antworten kannst du jederzeit selbst löschen.`,'',`So meldest du dich an:`,'',
+      `1. Tippe auf diesen Link. Dein Einladungscode ist darin schon enthalten, du musst ihn nicht abschreiben:`,`   ${url}?code=${c[0]}`,`   (Falls das Feld doch leer ist, gib diesen Code ein: ${c[0]})`];
+    if(par){L.splice(L.length,0,`2. Gib deinen Namen ein und nimm den Haken bei „Ich spiele selbst mit“ heraus.`,'',`Wir verknüpfen dich anschließend mit dem Account deines Kindes, dann kannst du für dein Kind zu- und absagen.`,'',`Es geht auch ohne uns: Dein Kind hat ja schon einen Account. Dort tippt es unter „Mein Profil“ auf „Zugangscode für weiteres Gerät“ und schickt dir den Code. Du gibst ihn bei dir unter „Mein Profil“ > „Kind verknüpfen“ ein, fertig.`)}
     else if(fam){L.push(`2. Gib deinen Namen ein und nimm den Haken bei „Ich spiele selbst mit“ heraus.`,`3. Tippe auf „Mein Profil“ und dann unten auf „Weitere Person anmelden“. Gib dort den Code deines Kindes und seinen Namen ein, wähle seine Gruppe und lass „Das ist mein Kind“ angehakt.`);
       c.slice(1).forEach((k,i)=>L.push(`   Code für ${kids>1?(i+1)+'. Kind':'dein Kind'}: ${k}`));
-      L.push('',`Hat dein Kind schon ein eigenes Profil, zum Beispiel auf seinem Handy? Dann tippe unter „Mein Profil“ auf „Kind verknüpfen“ und gib den Zugangscode aus dem Profil des Kindes ein.`)}
+      L.push('',`Hat dein Kind schon einen eigenen Account in der Teamkabine? Dann brauchst du für dieses Kind keinen Code von uns: Dein Kind tippt in seinem Account unter „Mein Profil“ auf „Zugangscode für weiteres Gerät“ und schickt dir den Code. Du gibst ihn bei dir unter „Mein Profil“ > „Kind verknüpfen“ ein.`)}
     else L.push(`2. Gib deinen Namen ein und wähle deine Gruppe.`);
     L.push('',`Danach kannst du bei jedem Training und Termin mit einem Tipp zu- oder absagen.`,`Jeder Code gilt nur einmal${bis?' und bis zum '+bis:''}. Bitte nicht weitergeben.`);
     const txt=L.join('\n');$('#wa-text').value=txt;$('#wa-open').href='https://wa.me/?text='+encodeURIComponent(txt);$('#wa-out').hidden=false;copy(txt)}
