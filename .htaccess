@@ -7,3 +7,10 @@
   Header always set Cross-Origin-Opener-Policy "same-origin"
   Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 </IfModule>
+
+# Anleitungen und Hilfsdateien nicht über das Web ausliefern
+<FilesMatch "^(LIESMICH\.txt|README\.md|config\.example\.php|push\.php|sperre\.php)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+</FilesMatch>
