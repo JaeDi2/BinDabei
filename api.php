@@ -16,7 +16,7 @@ const STORE = __DIR__ . '/daten/speicher.php';
 const LOCK  = __DIR__ . '/daten/speicher.lock';
 const GUARD = "<?php exit; ?>\n";
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const APP_VERSION = '5.3';   // Programmversion (für automatisches Neuladen der Seite)
+const APP_VERSION = '5.4';   // Programmversion (für automatisches Neuladen der Seite)
 const SCHEMA = 5;          // Datenformat-Version; ältere Daten werden beim Update automatisch umgewandelt
 
 function out($data, int $status = 200): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
@@ -354,6 +354,8 @@ switch ($action) {
     $id = $in['id'] ?? null; if (!validId($id) || !isset($s['events'][$id])) fail('Diesen Termin gibt es nicht mehr.');
     $e = $s['events'][$id];
     foreach (['time', 'meet', 'end'] as $k) if (array_key_exists($k, $in)) $e[$k] = hhmm($in[$k]);
+    if (array_key_exists('teams', $in)) $e['teams'] = teamIds($s, $in['teams']);
+    if (array_key_exists('type', $in) && in_array($in['type'], ['Training', 'Spiel', 'Turnier', 'Sonstiges'], true)) $e['type'] = $in['type'];
     if (array_key_exists('date', $in) && validDate($in['date'])) $e['date'] = $in['date'];
     foreach (['title' => 80, 'place' => 120, 'note' => 200] as $k => $max) if (array_key_exists($k, $in)) $e[$k] = str($in[$k], $max);
     if (array_key_exists('cancelled', $in)) $e['cancelled'] = (bool)$in['cancelled'];
