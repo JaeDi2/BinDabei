@@ -76,8 +76,7 @@ if (!$skip && $from !== '' && filter_var($from, FILTER_VALIDATE_EMAIL)) {
     $ids = [$m['id']]; foreach ($members as $k) if (in_array($m['id'], $k['guardians'] ?? [], true)) $ids[] = $k['id'];
     $lines = $linesFor($ids); if (!$lines) continue;
     $body = "Hallo " . $first($m['name']) . ",\n\n" . $text($lines) . "\n\n" . ($url ? "Hier geht's zur Teamkabine: $url\n\n" : '') . "Diese Erinnerung kannst du in der Teamkabine unter „Mein Profil“ abschalten, indem du deine E-Mail-Adresse löschst.\n";
-    $hdr = "From: Teamkabine <$from>\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
-    if (@mail($to, '=?UTF-8?B?' . base64_encode('Teamkabine: Bitte zu- oder absagen') . '?=', $body, $hdr)) $mails++;
+    if (reminderMail($from, $to, $body)) $mails++;
   }
 }
 echo $skip ?: "Erinnerungen verschickt: $sent" . ($gone ? ", abgemeldete Geräte entfernt: $gone" : '') . ($mails ? ", E-Mails: $mails" : '') . "\n";

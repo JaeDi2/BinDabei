@@ -310,7 +310,7 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
       <h2>Erinnerung</h2>
       <p class="small">Fehlt am Tag vor einem Training oder Termin um 10 Uhr noch deine Antwort (oder die deines Kindes), bekommst du eine Mitteilung auf dieses Gerät. Für die Mitteilung speichern wir nur eine technische Geräteadresse, keine Telefonnummer.</p>
       <div id="push-box"></div>
-      <form id="f-mail" class="grid" style="margin-top:14px"><label class="full">Zusätzlich per E-Mail (freiwillig)<input id="m-mail" type="email" maxlength="120" autocomplete="email" placeholder="deine@adresse.de"></label><p class="full small" style="margin:0">Die Adresse siehst nur du. Sie dient nur den Erinnerungen. Feld leeren und speichern löscht sie.</p><label class="full"><button class="ghost" type="submit">E-Mail speichern</button></label></form>
+      <form id="f-mail" class="grid" style="margin-top:14px"><label class="full">Zusätzlich per E-Mail (freiwillig)<input id="m-mail" type="email" maxlength="120" autocomplete="email" placeholder="deine@adresse.de"></label><p class="full small" style="margin:0">Die Adresse siehst nur du. Sie dient nur den Erinnerungen. Feld leeren und speichern löscht sie.</p><div class="btns full" style="margin-top:0"><button class="pri" type="submit">E-Mail speichern</button><button class="ghost" type="button" id="m-test" hidden>Test-E-Mail senden</button></div></form>
     </section>
     <section class="adm" id="sec-mymat" hidden>
       <h2>Mein Vereinsmaterial</h2>
@@ -470,6 +470,6 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
   
 </div></main>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js?v=5.19"></script>
+<script src="app.js?v=5.20"></script>
 </body>
 </html>

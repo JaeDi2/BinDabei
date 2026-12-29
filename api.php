@@ -20,7 +20,7 @@ const STORE = __DIR__ . '/daten/speicher.php';
 const LOCK  = __DIR__ . '/daten/speicher.lock';
 const GUARD = "<?php exit; ?>\n";
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const APP_VERSION = '5.19';   // Programmversion (für automatisches Neuladen der Seite)
+const APP_VERSION = '5.20';   // Programmversion (für automatisches Neuladen der Seite)
 const SCHEMA = 5;          // Datenformat-Version; ältere Daten werden beim Update automatisch umgewandelt
 
 function out($data, int $status = 200): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
@@ -658,6 +658,16 @@ switch ($action) {
     if ($mail === '') unset($s['members'][$id]['remindEmail']);
     elseif (mb_strlen($mail) > 120 || !filter_var($mail, FILTER_VALIDATE_EMAIL)) fail('Diese E-Mail-Adresse sieht nicht richtig aus.');
     else $s['members'][$id]['remindEmail'] = $mail;
+    break;
+  case 'mailTest':
+    // Test-E-Mail nur an die eigene gespeicherte Adresse, höchstens alle 10 Minuten.
+    $id = $in['memberId'] ?? null; if (!validId($id) || !in_array($id, array_filter(mineMap($s, $tokens)), true)) fail('Nicht erlaubt.', 403);
+    $to = (string)($s['members'][$id]['remindEmail'] ?? ''); if ($to === '') fail('Bitte zuerst deine E-Mail-Adresse speichern.');
+    $from = (string)($ERINNERUNG_ABSENDER ?? ''); if ($from === '') fail('Der Versand per E-Mail ist auf dem Server noch nicht eingerichtet.');
+    if (($s['members'][$id]['mailTestAt'] ?? 0) > time() - 600) fail('Eine Test-E-Mail ist schon unterwegs. Bitte in ein paar Minuten noch einmal.', 429);
+    $s['members'][$id]['mailTestAt'] = time();
+    $fn = explode(' ', trim($s['members'][$id]['name']))[0];
+    if (!reminderMail($from, $to, "Hallo $fn,\n\nso sieht deine Erinnerung aus: Fehlt am Tag vor einem Termin um 10 Uhr noch eine Antwort, bekommst du eine E-Mail wie diese.\n\nAbschalten kannst du sie in der Teamkabine unter „Mein Profil“, indem du deine E-Mail-Adresse löschst.\n")) fail('Die E-Mail konnte nicht verschickt werden. Bitte die Absender-Adresse in config.php prüfen.', 502);
     break;
   case 'pushUnsubscribe':
     $ep = (string)($in['endpoint'] ?? '');

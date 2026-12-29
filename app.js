@@ -8,7 +8,7 @@ let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f
 // Umzug von der alten Adresse: umzug/index.html gibt die Zugänge im #-Teil der Adresse mit (wird nie an den Server geschickt).
 if(location.hash.startsWith('#umzug=')){const add=decodeURIComponent(location.hash.slice(7)).split(',').filter(t=>/^[a-f0-9]{32}$/.test(t));
   tokens=[...new Set([...tokens,...add])];ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
-const APPV='5.19';
+const APPV='5.20';
 // Verwaltungsmodus (./?verwaltung bzw. admin.html): eigene Anmeldung mit Benutzername + Passwort, getrennt vom Mitglieder-Zugang.
 const ADMIN=new URLSearchParams(location.search).has('verwaltung');
 try{sessionStorage.removeItem('rhf-vs')}catch(e){} // früher lag hier der Notfallcode; jetzt nur noch eine befristete Sitzung
@@ -57,7 +57,7 @@ async function refresh(){
   try{
     const j=await api();
     if(j.version&&j.version!==APPV){let done='';try{done=sessionStorage.getItem('rhf-rl')||''}catch(e){}if(done!==j.version){try{sessionStorage.setItem('rhf-rl',j.version)}catch(e){}location.reload();return}}
-    setClub(j.club);teamsAll=j.teams||[];events=j.events||[];members=j.members||[];answers=j.answers||[];invites=j.invites||[];admin=!!j.admin;myIds=j.me||[];perms=j.perms||(admin?['verwaltung','termine','einladen','material']:[]);actAs=j.actAs||myIds;rolesAll=j.roles||rolesAll;myInv=j.myInventory||[];rides=j.rides||[];bring=j.bring||[];loginUsers=j.loginUsers||{};remindEmails=j.remindEmails||{};if(document.activeElement!==$('#m-mail'))$('#m-mail').value=remindEmails[myIds[0]]||'';$('#f-mail').hidden=!myIds.length;sessMember=j.sessionMember||'';
+    setClub(j.club);teamsAll=j.teams||[];events=j.events||[];members=j.members||[];answers=j.answers||[];invites=j.invites||[];admin=!!j.admin;myIds=j.me||[];perms=j.perms||(admin?['verwaltung','termine','einladen','material']:[]);actAs=j.actAs||myIds;rolesAll=j.roles||rolesAll;myInv=j.myInventory||[];rides=j.rides||[];bring=j.bring||[];loginUsers=j.loginUsers||{};remindEmails=j.remindEmails||{};if(document.activeElement!==$('#m-mail'))$('#m-mail').value=remindEmails[myIds[0]]||'';$('#m-test').hidden=!remindEmails[myIds[0]];$('#f-mail').hidden=!myIds.length;sessMember=j.sessionMember||'';
     tokMap={};(j.meMap||[]).forEach((id,i)=>{if(id)tokMap[id]=tokens[i]});
     if(j.meMap&&j.meMap.some(x=>!x)){tokens=tokens.filter((t,i)=>j.meMap[i]);saveTokens()}
     if(!loaded){loaded=true;setTimeout(pushInit,0);$('#gate').hidden=true;$('#app').hidden=$('#nav').hidden=false;if(ADMIN)setView(perms.includes('termine')||perms.includes('verwaltung')?'adm':perms.includes('material')?'mat':'list')}
@@ -444,10 +444,11 @@ async function pushInit(){if(pushStarted||ADMIN)return;pushStarted=true;
   pushUI()}
 function pushUI(){const box=$('#push-box');if(!box)return;let h;
   if(!PUSH_OK)h=`<p class="hint">${IOS?'Auf dem iPhone geht das nur, wenn die Teamkabine auf dem Home-Bildschirm liegt: In Safari unten auf „Teilen“ tippen, dann auf „Zum Home-Bildschirm“. Danach die Teamkabine über das neue Symbol öffnen und hier die Erinnerung einschalten.':'Dieser Browser kann leider keine Mitteilungen empfangen.'}</p>`;
-  else if(Notification.permission==='denied')h='<p class="hint">Mitteilungen sind für die Teamkabine blockiert. Du kannst sie in den Einstellungen deines Handys oder Browsers wieder erlauben.</p>';
+  else if(Notification.permission==='denied')h=`<p class="hint"><b>Mitteilungen sind für die Teamkabine blockiert.</b><br>${IOS?'iPhone: Einstellungen > Mitteilungen > Teamkabine > „Mitteilungen erlauben“ einschalten.':/Android/.test(navigator.userAgent)?'Android: Oben links neben der Adresse auf das Symbol tippen > Berechtigungen > Benachrichtigungen > Zulassen. Danach die Seite neu laden.':'Am Computer: Links neben der Adresse auf das Symbol (Schloss oder Regler) klicken > Benachrichtigungen > Zulassen. Danach die Seite neu laden.'}<br>Oder du nutzt die Erinnerung per E-Mail unten.</p>`;
   else if(pushSub)h='<p><b>Die Erinnerung ist auf diesem Gerät eingeschaltet.</b></p><div class="btns"><button class="ghost" id="push-test">Test-Mitteilung senden</button><button class="ghost" id="push-off">Ausschalten</button></div>';
   else h='<div class="btns"><button class="pri" id="push-on">Erinnerung einschalten</button></div>';
   box.innerHTML=h}
+$('#m-test').addEventListener('click',async()=>{try{await api({action:'mailTest',memberId:myIds[0]});toast('Test-E-Mail verschickt')}catch(e){toast(e.msg)}});
 $('#push-box').addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b||pushBusy)return;pushBusy=true;
   try{if(b.id==='push-on'){const p=await Notification.requestPermission();if(p!=='granted'){pushUI();return}
       const reg=await navigator.serviceWorker.ready,k=await api(null,{url:'api.php?action=pushKey'});

@@ -77,6 +77,12 @@ function pushSend(array $vapid, array $sub, array $msg, string $contact): int {
   curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
   return $code;
 }
+/** Erinnerung per E-Mail (Absender aus config.php). */
+function reminderMail(string $from, string $to, string $body): bool {
+  if (!filter_var($from, FILTER_VALIDATE_EMAIL) || !filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
+  $hdr = "From: Teamkabine <$from>\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit";
+  return @mail($to, '=?UTF-8?B?' . base64_encode('Teamkabine: Bitte zu- oder absagen') . '?=', $body, $hdr);
+}
 function validPushSub($x): bool {
   return is_array($x) && is_string($x['endpoint'] ?? null) && preg_match('#^https://[^\s]{10,900}$#', $x['endpoint'])
     && is_string($x['p256dh'] ?? null) && strlen(b64ud($x['p256dh'])) === 65 && is_string($x['auth'] ?? null) && strlen(b64ud($x['auth'])) === 16;
