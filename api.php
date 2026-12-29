@@ -16,7 +16,7 @@ const STORE = __DIR__ . '/daten/speicher.php';
 const LOCK  = __DIR__ . '/daten/speicher.lock';
 const GUARD = "<?php exit; ?>\n";
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const APP_VERSION = '5.14';   // Programmversion (für automatisches Neuladen der Seite)
+const APP_VERSION = '5.15';   // Programmversion (für automatisches Neuladen der Seite)
 const SCHEMA = 5;          // Datenformat-Version; ältere Daten werden beim Update automatisch umgewandelt
 
 function out($data, int $status = 200): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
@@ -228,7 +228,7 @@ prune($s, (int)$AUFBEWAHRUNG_TAGE);
 $me = mine($s, $tokens);
 $perms = perms($s, $me, $isAdmin);
 $canAct = actable($s, $me);
-$need = ['addEvents' => 'termine', 'deleteEvent' => 'termine', 'updateEvent' => 'termine', 'createInvites' => 'einladen', 'deleteInvite' => 'einladen',
+$need = ['addEvents' => 'termine', 'deleteEvent' => 'termine', 'updateEvent' => 'termine', 'createInvites' => 'einladen', 'deleteInvite' => 'einladen', 'setInviteNote' => 'einladen',
   'deleteMember' => 'verwaltung', 'setRoles' => 'verwaltung', 'addTeam' => 'verwaltung', 'renameTeam' => 'verwaltung', 'deleteTeam' => 'verwaltung', 'restoreMerge' => 'verwaltung', 'mergeDuplicates' => 'termine', 'setMemberTeams' => 'termine', 'resetToken' => 'verwaltung', 'setGuardians' => 'verwaltung', 'editMember' => 'verwaltung'];
 if (isset($need[$action]) && !in_array($need[$action], $perms, true)) { slow(); fail('Dafür fehlt dir die Berechtigung.', 403); }
 $result = ['ok' => true];
@@ -407,7 +407,7 @@ switch ($action) {
   case 'createInvites':
     $n = (int)($in['count'] ?? 1); if ($n < 1 || $n > 50) fail('Bitte 1 bis 50 Codes.');
     if (count($s['invites']) + $n > 300) fail('Zu viele offene Codes. Bitte alte löschen.');
-    $note = str($in['note'] ?? '', 40); $new = [];
+    $note = str($in['note'] ?? '', 60); $new = [];
     $fc = $in['forChild'] ?? null;
     if ($fc !== null && (!validId($fc) || !isset($s['members'][$fc]) || !in_array('verwaltung', $perms, true))) fail('Nicht erlaubt.', 403);
     // Einladung mit Rolle (z. B. Trainer): nur die Abteilungsleitung, denn nur sie vergibt Rollen.
@@ -437,6 +437,11 @@ switch ($action) {
     unset($s['teams'][$id]);
     foreach ($s['members'] as $k => $m) $s['members'][$k]['teams'] = array_values(array_diff($m['teams'] ?? [], [$id]));
     foreach ($s['events'] as $k => $e) $s['events'][$k]['teams'] = array_values(array_diff($e['teams'] ?? [], [$id]));
+    break;
+  case 'setInviteNote':
+    // Notiz, wem der Code geschickt wurde. Verschwindet mit dem Code (eingelöst, gelöscht, abgelaufen).
+    $c = normInvite($in['code'] ?? ''); if (!isset($s['invites'][$c])) fail('Diesen Code gibt es nicht mehr.');
+    $s['invites'][$c]['note'] = str($in['note'] ?? '', 60);
     break;
   case 'deleteInvite':
     unset($s['invites'][normInvite($in['code'] ?? '')]);

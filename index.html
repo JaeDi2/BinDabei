@@ -415,6 +415,7 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
         <form id="f-wa" class="grid">
           <label>Für wen?<select id="wa-kind"><option value="fam">Familie (Elternteil und Kinder)</option><option value="par">Elternteil eines Kindes, das schon angemeldet ist</option><option value="pl">Spielerin oder Spieler</option><option value="tr" data-vw>Trainerin oder Trainer (bekommt die Rolle gleich mit)</option></select></label>
           <label id="wa-child-wrap" hidden>Für welches Kind?<select id="wa-child"></select></label>
+          <label class="full">Notiz, nur für dich (optional)<input id="wa-note" maxlength="60" placeholder="z. B. an wen du den Link schickst"></label>
           <label id="wa-kids-wrap">Anzahl Kinder<select id="wa-kids"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
           <label class="full"><button class="pri" type="submit">Nachricht erzeugen</button></label>
         </form>
@@ -424,7 +425,7 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
       <h3 style="margin:14px 0 4px">Nur Codes erzeugen</h3>
       <form id="f-inv" class="grid">
         <label>Anzahl<select id="i-n"><option>1</option><option>5</option><option>10</option><option>20</option></select></label>
-        <label>Notiz (optional, nur für euch)<input id="i-note" maxlength="40" placeholder="z. B. U15 Elternabend"></label>
+        <label>Notiz (optional, nur für euch)<input id="i-note" maxlength="60" placeholder="z. B. U15 Elternabend"></label>
         <label class="full"><button class="pri" type="submit">Codes erzeugen</button></label>
       </form>
       <div class="btns"><button class="ghost" id="copy-inv" hidden>Alle offenen Codes kopieren</button></div>
@@ -454,6 +455,6 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
   
 </div></main>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js?v=5.14"></script>
+<script src="app.js?v=5.15"></script>
 </body>
 </html>

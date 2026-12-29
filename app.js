@@ -8,7 +8,7 @@ let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f
 // Umzug von der alten Adresse: umzug/index.html gibt die Zugänge im #-Teil der Adresse mit (wird nie an den Server geschickt).
 if(location.hash.startsWith('#umzug=')){const add=decodeURIComponent(location.hash.slice(7)).split(',').filter(t=>/^[a-f0-9]{32}$/.test(t));
   tokens=[...new Set([...tokens,...add])];ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
-const APPV='5.14';
+const APPV='5.15';
 // Verwaltungsmodus (./?verwaltung bzw. admin.html): eigene Anmeldung mit Benutzername + Passwort, getrennt vom Mitglieder-Zugang.
 const ADMIN=new URLSearchParams(location.search).has('verwaltung');
 const ss={get:k=>{try{return sessionStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch(e){}}};
@@ -132,7 +132,7 @@ function render(){
   tBoxes('#e-teams');
   const cnt=id=>members.filter(m=>(m.teams||[]).includes(id)).length;
   $('#adm-teams').innerHTML=teamsAll.length?teamsAll.map(t=>`<li data-tid="${esc(t.id)}"><input value="${esc(t.name)}" maxlength="40" aria-label="Name der Mannschaft"><small class="small">${cnt(t.id)} Spieler</small><button class="ghost" data-rent>Umbenennen</button><button class="ghost del" data-delteam>Löschen</button></li>`).join(''):'<li><span>Noch keine Mannschaften.</span></li>';
-  $('#inv').innerHTML=invites.length?invites.map(i=>`<li><code>${esc(fmtCode(i.code))}</code><small>${i.note?esc(i.note)+' · ':''}gültig bis ${new Date(i.expires*1000).toLocaleDateString('de-DE')}</small><button class="ghost" data-copyinv="${esc(i.code)}">Kopieren</button><button class="ghost del" data-delinv="${esc(i.code)}">Löschen</button></li>`).join(''):'<li><small>Keine offenen Codes.</small></li>';
+  $('#inv').innerHTML=invites.length?invites.map(i=>`<li><code>${esc(fmtCode(i.code))}</code><small>${i.note?esc(i.note)+' · ':''}gültig bis ${new Date(i.expires*1000).toLocaleDateString('de-DE')}</small><button class="ghost" data-copyinv="${esc(i.code)}">Kopieren</button><button class="ghost" data-invnote="${esc(i.code)}">Notiz</button><button class="ghost del" data-delinv="${esc(i.code)}">Löschen</button>${editInv===i.code?`<form class="evedit" data-invnoteform="${esc(i.code)}" style="flex-basis:100%"><input data-n maxlength="60" value="${esc(i.note||'')}" placeholder="z. B. an wen du den Code geschickt hast" aria-label="Notiz"><div class="btns"><button class="pri" type="submit">Speichern</button><button class="ghost" type="button" data-invnote="${esc(i.code)}">Abbrechen</button></div></form>`:''}</li>`).join(''):'<li><small>Keine offenen Codes.</small></li>';
   $('#copy-inv').hidden=!invites.length;
   { const seen={},dups=[];events.forEach(e=>{const k=[e.date,e.time||'',e.type,[...(e.teams||[])].sort().join()].join('|');if(seen[k])dups.push(e);else seen[k]=1});
     $('#dup-box').hidden=!dups.length;if(dups.length)$('#dup-box').innerHTML=`<b>${dups.length} ${dups.length>1?'doppelte Termine':'doppelter Termin'} gefunden</b><p class="small" style="margin:4px 0 8px">Gleiches Datum, gleicher Beginn, gleiche Art und Mannschaften. Beim Zusammenführen bleibt je Termin einer übrig, Zu- und Absagen, Fahrten und Mitbringlisten wandern mit.</p><button class="pri" type="button" id="dup-merge">Zusammenführen</button>`; }
@@ -162,7 +162,7 @@ function render(){
     ${newTok.id===m.id?`<div class="evedit" style="flex-basis:100%"><b>Neuer Zugangscode für ${esc(m.name)}</b><p class="small" style="margin:4px 0">Der alte Code gilt nicht mehr. Schick diese Nachricht an ${esc(m.name.split(' ')[0])} oder die Eltern. Wer auf den Link tippt, ist sofort angemeldet.</p><textarea id="tok-text" rows="6" style="width:100%" readonly>${esc(newTok.text)}</textarea><div class="btns"><button class="pri" type="button" id="tok-copy">Kopieren</button><a class="ghost btnlink" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(newTok.text)}">In WhatsApp öffnen</a><button class="ghost" type="button" id="tok-close">Fertig</button></div></div>`:''}
     ${editMem===m.id?`<form class="evedit" data-mtform style="flex-basis:100%"><fieldset class="tms"><legend>Mannschaften von ${esc(m.name)}</legend><div>${teamsAll.length?teamsAll.map(t=>`<label><input type="checkbox" value="${esc(t.id)}"${(m.teams||[]).includes(t.id)?' checked':''}>${esc(t.name)}</label>`).join(''):'<span class="small">Noch keine Mannschaften angelegt.</span>'}</div></fieldset><div class="btns"><button class="pri" type="submit">Speichern</button><button class="ghost" type="button" data-mteams>Abbrechen</button></div></form>`:''}</li>`}).join('')||'<li><span>Noch hat sich niemand angemeldet.</span></li>';
 }
-let tokMap={},visibleEv=()=>true,editEv='',editMem='',editPar='',newTok={},evAllOpen=false,admSub=ss.get('rhf-sub')||'ev';
+let editInv='',tokMap={},visibleEv=()=>true,editEv='',editMem='',editPar='',newTok={},evAllOpen=false,admSub=ss.get('rhf-sub')||'ev';
 const tokenFor=id=>tokMap[id]||'';
 const RIDE_TYPES=['Spiel','Turnier','Sonstiges'];
 function rel_(e){const et=e.teams||[];return members.filter(m=>m.player!==false&&(!et.length||(m.teams||[]).some(t=>et.includes(t))))}
@@ -334,6 +334,7 @@ document.addEventListener('click',async ev=>{
     if(r==='vorstand'&&cur.includes(r)&&myIds.includes(m.id)&&!admin)confirmBtn(b,()=>act({action:'setRoles',memberId:m.id,roles},'Rolle entfernt'),'Eigene Rolle Abteilungsleitung wirklich abgeben?');
     else act({action:'setRoles',memberId:m.id,roles},cur.includes(r)?'Rolle entfernt':'Rolle vergeben')}
   else if(b.dataset.unlink)confirmBtn(b,()=>act({action:'unlinkChild',childId:b.dataset.unlink,parentId:b.dataset.par},'Verknüpfung gelöst'),'Wirklich lösen?');
+  else if(b.dataset.invnote){editInv=editInv===b.dataset.invnote?'':b.dataset.invnote;render()}
   else if(b.dataset.delinv)act({action:'deleteInvite',code:b.dataset.delinv},'Code gelöscht');
   else if(b.dataset.copyinv)copy(fmtCode(b.dataset.copyinv));
   else if(b.id==='copy-inv')copy(invites.map(i=>fmtCode(i.code)).join('\n'));
@@ -388,7 +389,7 @@ document.addEventListener('submit',async ev=>{
   else if(f.id==='f-team'){const r=await act({action:'addTeam',name:$('#t-name').value.trim()},'Mannschaft angelegt');if(r)$('#t-name').value=''}
   else if(f.id==='f-wa'){const tr=$('#wa-kind').value==='tr',fam=$('#wa-kind').value==='fam',par=$('#wa-kind').value==='par',kids=fam?+$('#wa-kids').value:0;
     const child=par?members.find(m=>m.id===$('#wa-child').value):null;
-    const j=await act({action:'createInvites',count:1+kids,note:fam?'WhatsApp Familie':par?('Elternteil'+(child?' von '+child.name:'')).slice(0,40):tr?'WhatsApp Trainer':'WhatsApp Spieler',...(child?{forChild:child.id}:{}),...(tr?{role:'trainer'}:{})});if(!j)return;
+    const j=await act({action:'createInvites',count:1+kids,note:$('#wa-note').value.trim()||(fam?'WhatsApp Familie':par?('Elternteil'+(child?' von '+child.name:'')).slice(0,60):tr?'WhatsApp Trainer':'WhatsApp Spieler'),...(child?{forChild:child.id}:{}),...(tr?{role:'trainer'}:{})});if(!j)return;
     const c=j.codes.map(fmtCode),url=location.origin+location.pathname.replace(/[^/]*$/,''),exp=(invites.find(i=>i.code===j.codes[0])||{}).expires,bis=exp?new Date(exp*1000).toLocaleDateString('de-DE'):'';
     const L=[`Hallo! Wir haben jetzt unsere eigene App: die Teamkabine, für Training, Termine und alles rund um die Abteilung.`,'',`Warum eine eigene App? Sie gehört der Abteilung selbst und läuft auf unserer eigenen Vereinsseite. Es gibt keine Werbung und kein Tracking, und deine Daten werden nicht weitergegeben. Sie dienen nur der Organisation in unserer Abteilung. Dein Profil und deine Antworten kannst du jederzeit selbst löschen.`,'',`So meldest du dich an:`,'',
       `1. Tippe auf diesen Link. Dein Einladungscode ist darin schon enthalten, du musst ihn nicht abschreiben:`,`   ${url}?code=${c[0]}`,`   (Falls das Feld doch leer ist, gib diesen Code ein: ${c[0]})`];
@@ -398,8 +399,9 @@ document.addEventListener('submit',async ev=>{
       L.push('',`Hat dein Kind schon einen eigenen Account in der Teamkabine? Dann brauchst du für dieses Kind keinen Code von uns: Dein Kind tippt in seinem Account unter „Mein Profil“ auf „Zugangscode für weiteres Gerät“ und schickt dir den Code. Du gibst ihn bei dir unter „Mein Profil“ > „Kind verknüpfen“ ein.`)}
     else if(tr){L.push(`2. Gib deinen Namen ein und wähle die Gruppen, die du trainierst. Spielst du nicht selbst mit, nimm den Haken bei „Ich spiele selbst mit“ heraus.`,`3. Du bekommst dabei automatisch die Rolle Trainerin bzw. Trainer. Tippe danach auf „Mein Profil“ und lege unter „Zugang zur Verwaltung“ einen Benutzernamen und ein Passwort fest.`,`4. Mit diesen Daten meldest du dich auf der Verwaltungsseite an:`,`   ${url}admin.html`,'',`Dort legst du Termine an, erzeugst Einladungen und ordnest Mitglieder den Gruppen zu.`)}
     else L.push(`2. Gib deinen Namen ein und wähle deine Gruppe.`);
-    L.push('',`Danach kannst du bei jedem Training und Termin mit einem Tipp zu- oder absagen.`,`Jeder Code gilt nur einmal${bis?' und bis zum '+bis:''}. Bitte nicht weitergeben.`);
+    L.push('',`Danach kannst du bei jedem Training und Termin mit einem Klick zu- oder absagen.`,`Jeder Code gilt nur einmal${bis?' und bis zum '+bis:''}. Bitte nicht weitergeben.`);
     const txt=L.join('\n');$('#wa-text').value=txt;$('#wa-open').href='https://wa.me/?text='+encodeURIComponent(txt);$('#wa-out').hidden=false;copy(txt)}
+  else if(f.dataset.invnoteform){const c=f.dataset.invnoteform;editInv='';act({action:'setInviteNote',code:c,note:f.querySelector('[data-n]').value.trim()},'Notiz gespeichert')}
   else if(f.id==='f-inv'){const j=await act({action:'createInvites',count:+$('#i-n').value,note:$('#i-note').value.trim()});if(j)toast(j.codes.length+(j.codes.length>1?' Codes erzeugt':' Code erzeugt'))}
   else if(f.id==='f-ev'){
     const base={type:$('#e-type').value,teams:tPicked(f),time:$('#e-time').value,meet:$('#e-meet').value,end:$('#e-end').value,title:$('#e-title').value.trim(),place:$('#e-place').value.trim(),note:$('#e-note').value.trim()};
