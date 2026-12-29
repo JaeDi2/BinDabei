@@ -434,7 +434,7 @@ $('#e-date').value=ymd(today());
 // ---- Erinnerung per Push-Mitteilung ----
 const PUSH_OK='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
 const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-let pushSub=null,pushBusy=false,pushStarted=false;
+let pushSub=null,pushBusy=false,pushStarted=false,pushErr='';
 const subJson=x=>{const j=x.toJSON();return{endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth}};
 const b64key=k=>{const s=atob(k.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-k.length%4)%4));return Uint8Array.from(s,c=>c.charCodeAt(0))};
 async function pushInit(){if(pushStarted||ADMIN)return;pushStarted=true;
@@ -447,16 +447,22 @@ function pushUI(){const box=$('#push-box');if(!box)return;let h;
   else if(Notification.permission==='denied')h=`<p class="hint"><b>Mitteilungen sind für die Teamkabine blockiert.</b><br>${IOS?'iPhone: Einstellungen > Mitteilungen > Teamkabine > „Mitteilungen erlauben“ einschalten.':/Android/.test(navigator.userAgent)?'Android: Oben links neben der Adresse auf das Symbol tippen > Berechtigungen > Benachrichtigungen > Zulassen. Danach die Seite neu laden.':'Am Computer: Links neben der Adresse auf das Symbol (Schloss oder Regler) klicken > Benachrichtigungen > Zulassen. Danach die Seite neu laden.'}<br>Oder du nutzt die Erinnerung per E-Mail unten.</p>`;
   else if(pushSub)h='<p><b>Die Erinnerung ist auf diesem Gerät eingeschaltet.</b></p><div class="btns"><button class="ghost" id="push-test">Test-Mitteilung senden</button><button class="ghost" id="push-off">Ausschalten</button></div>';
   else h='<div class="btns"><button class="pri" id="push-on">Erinnerung einschalten</button></div>';
-  box.innerHTML=h}
+  box.innerHTML=h+(pushErr?`<p class="err" style="margin-top:8px">${esc(pushErr)}</p>`:'')}
 $('#m-test').addEventListener('click',async()=>{try{await api({action:'mailTest',memberId:myIds[0]});toast('Test-E-Mail verschickt')}catch(e){toast(e.msg)}});
 $('#push-box').addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b||pushBusy)return;pushBusy=true;
-  try{if(b.id==='push-on'){const p=await Notification.requestPermission();if(p!=='granted'){pushUI();return}
-      const reg=await navigator.serviceWorker.ready,k=await api(null,{url:'api.php?action=pushKey'});
-      pushSub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64key(k.key)});
-      await api({action:'pushSubscribe',sub:subJson(pushSub)});toast('Erinnerung eingeschaltet')}
+  let step='';pushErr='';
+  try{if(b.id==='push-on'){step='Erlaubnis';const p=await Notification.requestPermission();if(p!=='granted'){pushUI();return}
+      step='Hintergrunddienst';const reg=await Promise.race([navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready),new Promise((_,no)=>setTimeout(()=>no(new Error('sw.js lädt nicht')),10000))]);
+      step='Schlüssel vom Server';const k=await api(null,{url:'api.php?action=pushKey'});
+      step='Anmeldung beim Mitteilungsdienst des Browsers';const opt={userVisibleOnly:true,applicationServerKey:b64key(k.key)};
+      try{pushSub=await reg.pushManager.subscribe(opt)}catch(e){
+        // Alte Anmeldung mit anderem Schlüssel? Dann abmelden und neu versuchen.
+        const old=await reg.pushManager.getSubscription();if(!old)throw e;await old.unsubscribe();pushSub=await reg.pushManager.subscribe(opt)}
+      step='Speichern auf dem Server';await api({action:'pushSubscribe',sub:subJson(pushSub)});toast('Erinnerung eingeschaltet')}
     else if(b.id==='push-off'){if(pushSub){await api({action:'pushUnsubscribe',endpoint:pushSub.endpoint}).catch(()=>{});await pushSub.unsubscribe().catch(()=>{})}pushSub=null;toast('Erinnerung ausgeschaltet')}
     else if(b.id==='push-test'){await api({action:'pushTest',endpoint:pushSub.endpoint});toast('Test-Mitteilung verschickt')}}
-  catch(e){toast(e.msg||'Das hat nicht geklappt. Bitte später noch einmal versuchen.')}
+  catch(e){const why=e.msg||((e.name&&e.name!=='Error'?e.name+': ':'')+(e.message||String(e)));
+    pushErr=`Das hat nicht geklappt (Schritt: ${step}). Grund: ${why}`+(/push service|AbortError|NotAllowed/i.test(why)?' Tipp: Im Brave-Browser muss unter Einstellungen > Datenschutz „Google-Dienste für Push-Nachrichten verwenden“ eingeschaltet sein. In privaten Fenstern geht es nie.':'');toast('Das hat nicht geklappt. Den Grund siehst du unter „Erinnerung“.')}
   finally{pushBusy=false;pushUI()}});
 function waSync(){$('#wa-kind [data-vw]').hidden=$('#wa-kind [data-vw]').disabled=!perms.includes('verwaltung');if($('#wa-kind').value==='tr'&&!perms.includes('verwaltung'))$('#wa-kind').value='pl';const k=$('#wa-kind').value;$('#wa-kids-wrap').hidden=k!=='fam';$('#wa-child-wrap').hidden=k!=='par'||!perms.includes('verwaltung');if(k==='par'&&perms.includes('verwaltung'))$('#wa-child').innerHTML='<option value="">(später selbst verknüpfen)</option>'+[...members].filter(m=>m.player!==false).sort((a,b)=>String(a.name).localeCompare(String(b.name),'de')).map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}
 $('#wa-kind').addEventListener('change',waSync);
