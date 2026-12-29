@@ -16,7 +16,7 @@ const STORE = __DIR__ . '/daten/speicher.php';
 const LOCK  = __DIR__ . '/daten/speicher.lock';
 const GUARD = "<?php exit; ?>\n";
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const APP_VERSION = '5.5';   // Programmversion (für automatisches Neuladen der Seite)
+const APP_VERSION = '5.6';   // Programmversion (für automatisches Neuladen der Seite)
 const SCHEMA = 5;          // Datenformat-Version; ältere Daten werden beim Update automatisch umgewandelt
 
 function out($data, int $status = 200): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
@@ -229,7 +229,7 @@ $me = mine($s, $tokens);
 $perms = perms($s, $me, $isAdmin);
 $canAct = actable($s, $me);
 $need = ['addEvents' => 'termine', 'deleteEvent' => 'termine', 'updateEvent' => 'termine', 'createInvites' => 'einladen', 'deleteInvite' => 'einladen',
-  'deleteMember' => 'verwaltung', 'setRoles' => 'verwaltung', 'addTeam' => 'verwaltung', 'renameTeam' => 'verwaltung', 'deleteTeam' => 'verwaltung'];
+  'deleteMember' => 'verwaltung', 'setRoles' => 'verwaltung', 'addTeam' => 'verwaltung', 'renameTeam' => 'verwaltung', 'deleteTeam' => 'verwaltung', 'restoreMerge' => 'verwaltung'];
 if (isset($need[$action]) && !in_array($need[$action], $perms, true)) { slow(); fail('Dafür fehlt dir die Berechtigung.', 403); }
 $result = ['ok' => true];
 
@@ -468,6 +468,46 @@ switch ($action) {
       if (empty($it['checkout'])) break;
       $s['inventory'][$iid]['location'] = $it['checkout']['from'] ?? 'Turnhalle';
       $s['inventory'][$iid]['checkout'] = null;
+    }
+    break;
+  case 'restoreMerge':
+    // Daten aus einer Sicherung ergänzen: Nur was es im aktuellen Stand nicht gibt, wird übernommen. Nichts wird überschrieben.
+    $b = $in['backup'] ?? null;
+    if (!is_array($b) || !isset($b['members']) || !is_array($b['members'])) fail('Das ist keine gültige Sicherung der Teamkabine.');
+    foreach (['teams', 'events', 'members', 'answers', 'invites', 'rides', 'bring', 'inventory'] as $k) $b[$k] = is_array($b[$k] ?? null) ? $b[$k] : [];
+    $b['schema'] = (int)($b['schema'] ?? 1); $b = migrate($b);
+    $t = $s; $t['inventory'] = is_array($t['inventory'] ?? null) ? $t['inventory'] : [];
+    $n = ['teams' => 0, 'members' => 0, 'events' => 0, 'answers' => 0, 'rides' => 0, 'bring' => 0, 'inventory' => 0];
+    $ok = fn($x) => is_array($x) && validId($x['id'] ?? null);
+    // Mannschaften: gleiche Namen werden zusammengeführt, Verweise in Mitgliedern und Terminen umgeschrieben.
+    $byName = []; foreach ($t['teams'] as $x) $byName[mb_strtolower($x['name'] ?? '')] = $x['id'];
+    $tmap = [];
+    foreach ($b['teams'] as $x) { if (!$ok($x)) continue; $k = mb_strtolower($x['name'] ?? '');
+      if (isset($t['teams'][$x['id']])) $tmap[$x['id']] = $x['id'];
+      elseif (isset($byName[$k])) $tmap[$x['id']] = $byName[$k];
+      else { $t['teams'][$x['id']] = $x; $byName[$k] = $x['id']; $tmap[$x['id']] = $x['id']; $n['teams']++; } }
+    $remap = fn($ids) => array_values(array_unique(array_filter(array_map(fn($i) => $tmap[$i] ?? null, is_array($ids) ? $ids : []))));
+    $hashes = array_map(fn($m) => $m['tokenHash'] ?? '', $t['members']);
+    foreach ($b['members'] as $x) if ($ok($x) && !isset($t['members'][$x['id']]) && !in_array($x['tokenHash'] ?? '', $hashes, true)) {
+      $users = array_map(fn($m) => mb_strtolower($m['login']['user'] ?? ''), $t['members']);
+      if (isset($x['login']) && in_array(mb_strtolower($x['login']['user'] ?? ''), $users, true)) unset($x['login']); // Benutzername schon vergeben
+      $x['teams'] = $remap($x['teams'] ?? []);
+      $t['members'][$x['id']] = $x; $n['members']++;
+    }
+    foreach ($b['events'] as $x) if ($ok($x) && !isset($t['events'][$x['id']]) && validDate($x['date'] ?? null)) { $x['teams'] = $remap($x['teams'] ?? []); $t['events'][$x['id']] = $x; $n['events']++; }
+    foreach ($b['answers'] as $k => $x) if (is_array($x) && !isset($t['answers'][$k]) && isset($t['events'][$x['eventId'] ?? ''], $t['members'][$x['memberId'] ?? ''])) { $t['answers'][$k] = $x; $n['answers']++; }
+    foreach (['rides', 'bring'] as $sec) foreach ($b[$sec] as $x) if ($ok($x) && !isset($t[$sec][$x['id']]) && isset($t['events'][$x['eventId'] ?? ''])) { $t[$sec][$x['id']] = $x; $n[$sec]++; }
+    $nums = array_map(fn($x) => mb_strtolower($x['inventoryNumber'] ?? ''), $t['inventory']);
+    foreach ($b['inventory'] as $x) if ($ok($x) && !isset($t['inventory'][$x['id']]) && !in_array(mb_strtolower($x['inventoryNumber'] ?? ''), $nums, true)) {
+      if (($x['assignedMemberId'] ?? null) !== null && !isset($t['members'][$x['assignedMemberId']])) $x['assignedMemberId'] = null;
+      $t['inventory'][$x['id']] = $x; $nums[] = mb_strtolower($x['inventoryNumber'] ?? ''); $n['inventory']++;
+    }
+    $result['added'] = $n;
+    if (empty($in['apply'])) { flock($lock, LOCK_UN); out($result); }
+    if (array_sum($n) > 0) {
+      $backup = __DIR__ . '/daten/sicherung-vor-wiederherstellung-' . date('Y-m-d-His') . '.php';
+      if (is_file(STORE) && !copy(STORE, $backup)) fail('Sicherungskopie konnte nicht angelegt werden. Es wurde nichts verändert.', 500);
+      $s = $t;
     }
     break;
   default:

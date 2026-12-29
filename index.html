@@ -414,6 +414,12 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
       <form id="f-team" class="grid"><label>Neue Mannschaft<input id="t-name" maxlength="40" placeholder="z. B. Herren, Damen, U15" required></label><label style="justify-content:end"><button class="pri" type="submit">Anlegen</button></label></form>
       <ul class="rows" id="adm-teams"></ul>
     </section>
+    <section class="adm" id="sec-restore">
+      <h2>Daten aus Sicherung übernehmen</h2>
+      <p class="small">Holt Mitglieder, Termine, Antworten, Mannschaften und Material aus einer Sicherung (speicher.php oder sicherung-…php) zurück. Übernommen wird nur, was im aktuellen Stand fehlt. Nichts wird überschrieben, und vorher legt die App eine Sicherungskopie an. Die Datei wird auf deinem Gerät gelesen und nur an euren eigenen Webspace geschickt.</p>
+      <div class="btns"><input type="file" id="rs-file" accept=".php,.json,text/plain"><button class="ghost" type="button" id="rs-check">Prüfen</button></div>
+      <div id="rs-out" class="small"></div>
+    </section>
     <section class="adm" id="sec-mem">
       <h2>Mitglieder und Rollen</h2>
       <p class="small">Mitglieder melden sich selbst an. Hier vergebt ihr Rollen oder entfernt jemanden, zum Beispiel nach einem Austritt.</p>
@@ -426,6 +432,6 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
   
 </div></main>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js?v=5.5"></script>
+<script src="app.js?v=5.6"></script>
 </body>
 </html>

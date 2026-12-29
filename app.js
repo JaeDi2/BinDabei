@@ -8,7 +8,7 @@ let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f
 // Umzug von der alten Adresse: umzug/index.html gibt die Zugänge im #-Teil der Adresse mit (wird nie an den Server geschickt).
 if(location.hash.startsWith('#umzug=')){const add=decodeURIComponent(location.hash.slice(7)).split(',').filter(t=>/^[a-f0-9]{32}$/.test(t));
   tokens=[...new Set([...tokens,...add])];ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
-const APPV='5.5';
+const APPV='5.6';
 // Verwaltungsmodus (./?verwaltung bzw. admin.html): eigene Anmeldung mit Benutzername + Passwort, getrennt vom Mitglieder-Zugang.
 const ADMIN=new URLSearchParams(location.search).has('verwaltung');
 const ss={get:k=>{try{return sessionStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch(e){}}};
@@ -86,7 +86,7 @@ function render(){
     <label class="full"><button class="pri" type="submit">${loginUsers[m.id]?'Passwort ändern':'Zugang anlegen'}</button></label>
     ${loginUsers[m.id]?`<p class="full" style="margin:0"><button type="button" class="ghost del" data-rmlogin="${esc(m.id)}">Verwaltungs-Zugang löschen</button></p>`:''}
   </form>`).join('');
-  $('#sec-inv').hidden=!has('einladen');$('#sec-teams').hidden=!has('verwaltung');$('#sec-ev').hidden=!has('termine');$('#sec-mem').hidden=!has('verwaltung');
+  $('#sec-inv').hidden=!has('einladen');$('#sec-teams').hidden=!has('verwaltung');$('#sec-ev').hidden=!has('termine');$('#sec-mem').hidden=!has('verwaltung');$('#sec-restore').hidden=!has('verwaltung');
   $('#sec-link').hidden=!own.length;$('#r2-child-wrap').hidden=!own.length;
   $('#l-parent-wrap').hidden=own.length<2;
   $('#l-parent').innerHTML=own.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
@@ -277,6 +277,14 @@ document.addEventListener('click',async ev=>{
   else if(b.dataset.tok!==undefined&&prof){const id=prof.dataset.mid;shown[id]=!shown[id];render()}
   else if(b.dataset.copytok)copy(tokenFor(b.dataset.copytok));
   else if(b.hasAttribute('data-delme')&&prof)confirmBtn(b,async()=>{const id=prof.dataset.mid;const r=await act({action:'deleteMe',memberId:id},'Profil gelöscht');if(r){tokens=tokens.filter(t=>t!==tokMap[id]);saveTokens();delete tokMap[id];refresh()}},'Wirklich alles löschen?');
+  else if(b.id==='rs-check'||b.id==='rs-apply'){const out=$('#rs-out'),file=$('#rs-file').files[0];if(!file){out.textContent='Bitte zuerst die Sicherungsdatei auswählen.';return}
+    let bk;try{const txt=await file.text();bk=JSON.parse(txt.slice(txt.indexOf('{')))}catch(e){out.textContent='Die Datei lässt sich nicht lesen. Ist es eine speicher.php der Teamkabine?';return}
+    const backup={};['schema','teams','events','members','answers','invites','rides','bring','inventory'].forEach(k=>{if(bk[k]!==undefined)backup[k]=bk[k]});
+    const apply=b.id==='rs-apply';let j;try{j=await api({action:'restoreMerge',backup,apply})}catch(e){out.textContent=e.msg;return}
+    const a=j.added||{},L=[['members','Mitglieder'],['teams','Mannschaften'],['events','Termine'],['answers','Antworten'],['rides','Fahrten'],['bring','Mitbring-Einträge'],['inventory','Gegenstände Material']];
+    const list=L.filter(([k])=>a[k]).map(([k,l])=>`${a[k]} ${l}`).join(', ');
+    if(!apply){out.innerHTML=list?`In der Sicherung fehlen im aktuellen Stand: <b>${esc(list)}</b>.<div class="btns" style="margin-top:8px"><button class="pri" type="button" id="rs-apply">Jetzt übernehmen</button></div>`:'Die Sicherung enthält nichts, was im aktuellen Stand fehlt.'}
+    else{out.innerHTML=list?`Übernommen: <b>${esc(list)}</b>. Eine Sicherungskopie des vorherigen Stands liegt im Ordner daten.`:'Nichts zu übernehmen.';toast('Daten übernommen');await refresh();if(perms.includes('material'))loadInv()}}
   else if(b.id==='ev-new'){$('#f-ev').hidden=false;b.hidden=true;$('#e-date').focus()}
   else if(b.id==='ev-cancel'){$('#f-ev').hidden=true;$('#ev-new').hidden=false}
   else if(b.hasAttribute('data-editev')){const id=b.closest('[data-eid]').dataset.eid;editEv=editEv===id?'':id;render()}
