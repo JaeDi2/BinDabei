@@ -20,7 +20,7 @@ const STORE = __DIR__ . '/daten/speicher.php';
 const LOCK  = __DIR__ . '/daten/speicher.lock';
 const GUARD = "<?php exit; ?>\n";
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const APP_VERSION = '5.18';   // Programmversion (für automatisches Neuladen der Seite)
+const APP_VERSION = '5.19';   // Programmversion (für automatisches Neuladen der Seite)
 const SCHEMA = 5;          // Datenformat-Version; ältere Daten werden beim Update automatisch umgewandelt
 
 function out($data, int $status = 200): void { http_response_code($status); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
@@ -92,6 +92,11 @@ function teamIds(array $s, $v): array {
   if (!is_array($v)) return [];
   return array_slice(array_values(array_unique(array_filter($v, fn($id) => is_string($id) && isset($s['teams'][$id])))), 0, 20);
 }
+// Spieler oder Trainer je Gruppe: 'coach' = Gruppen, die jemand trainiert. Sie gehören immer auch zu 'teams'.
+function teamsAndCoach(array $s, array $in): array {
+  $coach = teamIds($s, $in['coach'] ?? []);
+  return [array_values(array_unique(array_merge(teamIds($s, $in['teams'] ?? []), $coach))), $coach];
+}
 function sortedTeams(array $s): array { $t = array_values($s['teams']); usort($t, fn($a, $b) => strcasecmp($a['name'], $b['name'])); return $t; }
 function save(array $s): void {
   $tmp = STORE . '.' . newId() . '.tmp';
@@ -118,7 +123,7 @@ function dropEventExtras(array &$s, string $id): void {
   foreach ($s['bring'] as $k => $b) if ($b['eventId'] === $id) unset($s['bring'][$k]);
 }
 function publicMembers(array $s): array {
-  return array_values(array_map(fn($m) => ['id' => $m['id'], 'name' => $m['name'], 'teams' => $m['teams'] ?? [],
+  return array_values(array_map(fn($m) => ['id' => $m['id'], 'name' => $m['name'], 'teams' => $m['teams'] ?? [], 'coach' => $m['coach'] ?? [],
     'roles' => $m['roles'] ?? [], 'player' => $m['player'] ?? true, 'guardians' => $m['guardians'] ?? [],
     'hasLogin' => isset($m['login'])], $s['members']));
 }
@@ -267,7 +272,8 @@ switch ($action) {
     $invRole = $s['invites'][$code]['role'] ?? null;
     unset($s['invites'][$code]);
     $token = bin2hex(random_bytes(16)); $id = newId();
-    $s['members'][$id] = ['id' => $id, 'name' => $name, 'teams' => teamIds($s, $in['teams'] ?? []), 'tokenHash' => th($token), 'created' => time(),
+    [$tms, $coach] = teamsAndCoach($s, $in);
+    $s['members'][$id] = ['id' => $id, 'name' => $name, 'teams' => $tms, 'coach' => $coach, 'tokenHash' => th($token), 'created' => time(),
       'roles' => in_array($invRole, ROLES, true) ? [$invRole] : [], 'player' => ($in['player'] ?? true) !== false, 'guardians' => $parent ? [$parent] : []];
     // Einladung für ein Elternteil eines bestimmten Kindes: automatisch verknüpfen.
     if ($forChild && isset($s['members'][$forChild]) && count($s['members'][$forChild]['guardians'] ?? []) < 4) $s['members'][$forChild]['guardians'][] = $id;
@@ -276,7 +282,7 @@ switch ($action) {
   case 'updateMe':
     $id = $in['memberId'] ?? null; if (!validId($id) || !in_array($id, $canAct, true)) fail('Nicht erlaubt.', 403);
     $name = str($in['name'] ?? '', 60); if (mb_strlen($name) < 2) fail('Bitte einen Namen eintragen.');
-    $s['members'][$id]['name'] = $name; $s['members'][$id]['teams'] = teamIds($s, $in['teams'] ?? []);
+    $s['members'][$id]['name'] = $name; [$s['members'][$id]['teams'], $s['members'][$id]['coach']] = teamsAndCoach($s, $in);
     if (array_key_exists('player', $in)) $s['members'][$id]['player'] = $in['player'] !== false;
     break;
   case 'deleteMe':
@@ -382,7 +388,7 @@ switch ($action) {
     break;
   case 'setMemberTeams':
     $mid = $in['memberId'] ?? null; if (!validId($mid) || !isset($s['members'][$mid])) fail('Dieses Mitglied gibt es nicht mehr.');
-    $s['members'][$mid]['teams'] = teamIds($s, $in['teams'] ?? []);
+    [$s['members'][$mid]['teams'], $s['members'][$mid]['coach']] = teamsAndCoach($s, $in);
     break;
   case 'setRoles':
     $id = $in['memberId'] ?? null; if (!validId($id) || !isset($s['members'][$id])) fail('Dieses Mitglied gibt es nicht mehr.');
@@ -479,7 +485,7 @@ switch ($action) {
   case 'deleteTeam':
     $id = $in['id'] ?? null; if (!validId($id)) fail('Ungültige Kennung.');
     unset($s['teams'][$id]);
-    foreach ($s['members'] as $k => $m) $s['members'][$k]['teams'] = array_values(array_diff($m['teams'] ?? [], [$id]));
+    foreach ($s['members'] as $k => $m) { $s['members'][$k]['teams'] = array_values(array_diff($m['teams'] ?? [], [$id])); $s['members'][$k]['coach'] = array_values(array_diff($m['coach'] ?? [], [$id])); }
     foreach ($s['events'] as $k => $e) $s['events'][$k]['teams'] = array_values(array_diff($e['teams'] ?? [], [$id]));
     break;
   case 'setInviteNote':
@@ -612,7 +618,7 @@ switch ($action) {
     foreach ($b['members'] as $x) if ($ok($x) && !isset($t['members'][$x['id']]) && !in_array($x['tokenHash'] ?? '', $hashes, true)) {
       $users = array_map(fn($m) => mb_strtolower($m['login']['user'] ?? ''), $t['members']);
       if (isset($x['login']) && in_array(mb_strtolower($x['login']['user'] ?? ''), $users, true)) unset($x['login']); // Benutzername schon vergeben
-      $x['teams'] = $remap($x['teams'] ?? []);
+      $x['teams'] = $remap($x['teams'] ?? []); $x['coach'] = $remap($x['coach'] ?? []);
       $t['members'][$x['id']] = $x; $n['members']++;
     }
     $evKey = function ($e) { $tm = $e['teams'] ?? []; sort($tm); return $e['date'] . '|' . ($e['time'] ?? '') . '|' . ($e['type'] ?? '') . '|' . implode(',', $tm); };

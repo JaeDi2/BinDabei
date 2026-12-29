@@ -109,6 +109,8 @@ fieldset.tms{border:1px solid var(--line);border-radius:10px;padding:8px 12px 10
 fieldset.tms legend{font-size:14px;font-weight:500;padding:0 4px}
 fieldset.tms div{display:flex;flex-wrap:wrap;gap:6px 8px}
 fieldset.tms label{display:inline-flex;flex-direction:row;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;min-height:40px;font-size:15px;font-weight:500;cursor:pointer;background:var(--card)}
+#r-tq[hidden]{display:none!important}.tr{background:var(--blue);color:#fff;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:600}
+fieldset.pq div{flex-direction:column;align-items:stretch}fieldset.pq label{border-radius:12px}
 fieldset.tms input{width:20px;min-height:0;height:20px;margin:0;accent-color:var(--blue)}
 fieldset.tms label:has(input:checked){border-color:var(--blue);background:var(--blue2)}
 .rows li input{flex:1;min-width:0}
@@ -263,9 +265,10 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
     <form id="g-reg" data-g="reg">
       <p class="small">Den Einladungscode bekommst du von der Abteilungsleitung oder deinem Trainer. Er gilt nur einmal.</p>
       <input id="r-code" autocomplete="off" autocapitalize="characters" placeholder="Einladungscode, z. B. ABCD-2345" required>
+      <fieldset class="tms pq" id="r-pq"><legend>Für wen nutzt du die App?</legend><div><label><input type="radio" data-pl name="r-pl" value="1" required>Für mich: Ich spiele oder trainiere selbst</label><label><input type="radio" data-pl name="r-pl" value="0" required>Nur für mein Kind oder als Helfer (z. B. Fahrer)</label></div></fieldset>
       <input id="r-name" autocomplete="name" maxlength="60" placeholder="Dein Name (so sehen ihn die anderen)" required>
-      <label class="check"><input type="checkbox" id="r-player" checked> Ich spiele selbst mit (abwählen, wenn du Elternteil, Fahrer oder Betreuer bist)</label>
-      <fieldset class="tms" id="r-teams" hidden><legend>Meine Mannschaften (optional, mehrere möglich)</legend><div></div></fieldset>
+      <div id="r-tq" hidden style="display:grid;gap:10px"><fieldset class="tms" id="r-teams" data-tp hidden><legend>Ich spiele in (mehrere möglich)</legend><div></div></fieldset>
+      <fieldset class="tms" id="r-coach" data-tc hidden><legend>Ich trainiere (falls du Trainerin oder Trainer bist)</legend><div></div></fieldset></div>
       <p class="small">Dein Name, deine Mannschaft und deine Zu- und Absagen sind für alle angemeldeten Mitglieder sichtbar. Unter „Mein Profil“ kannst du alles jederzeit ändern oder löschen.</p>
       <div class="err" id="r-err"></div>
       <button class="pri" type="submit">Anmelden</button>
@@ -467,6 +470,6 @@ button.pri{transition:filter .15s}button.pri:hover{filter:brightness(1.1)}
   
 </div></main>
 <div class="toast" id="toast" role="status"></div>
-<script src="app.js?v=5.18"></script>
+<script src="app.js?v=5.19"></script>
 </body>
 </html>

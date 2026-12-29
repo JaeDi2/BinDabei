@@ -30,7 +30,7 @@ ABLAUF
   fest zuordnen (Mitglied der App oder vorerst nur Name). Übersicht als Tabelle nach Größe.
   Filter nach Größe, Zuordnung, Standort und Zustand; "Freie Größen" zeigt, was
   noch nicht zugeordnet ist. Eltern sehen das Material ihres Kindes unter "Mein Profil".
-- Eltern: Beim Anmelden "Ich spiele selbst mit" abwählen. Kinder unter "Mein Profil"
+- Eltern: Beim Anmelden bei „Für wen nutzt du die App?“ „Nur für mein Kind oder als Helfer“ wählen. Kinder unter "Mein Profil"
   mit einem weiteren Code anmelden oder ein vorhandenes Kinderprofil über dessen
   Zugangscode verknüpfen. Danach können Eltern für ihre Kinder zu- und absagen.
 

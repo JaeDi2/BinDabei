@@ -8,7 +8,7 @@ let tokens=[];try{tokens=JSON.parse(ls.get('rhf-tokens')||'[]').filter(t=>/^[a-f
 // Umzug von der alten Adresse: umzug/index.html gibt die Zugänge im #-Teil der Adresse mit (wird nie an den Server geschickt).
 if(location.hash.startsWith('#umzug=')){const add=decodeURIComponent(location.hash.slice(7)).split(',').filter(t=>/^[a-f0-9]{32}$/.test(t));
   tokens=[...new Set([...tokens,...add])];ls.set('rhf-tokens',tokens.length?JSON.stringify(tokens):'');try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
-const APPV='5.18';
+const APPV='5.19';
 // Verwaltungsmodus (./?verwaltung bzw. admin.html): eigene Anmeldung mit Benutzername + Passwort, getrennt vom Mitglieder-Zugang.
 const ADMIN=new URLSearchParams(location.search).has('verwaltung');
 try{sessionStorage.removeItem('rhf-vs')}catch(e){} // früher lag hier der Notfallcode; jetzt nur noch eine befristete Sitzung
@@ -29,7 +29,7 @@ const tNames=ids=>(ids||[]).map(tName).filter(Boolean);
 const tBoxes=(sel,checked)=>{const f=$(sel);if(!f)return;const keep=checked??[...f.querySelectorAll('input:checked')].map(i=>i.value);f.hidden=!teamsAll.length&&sel!=='#e-teams';
   f.querySelector('div').innerHTML=teamsAll.length?teamsAll.map(t=>`<label><input type="checkbox" value="${esc(t.id)}"${keep.includes(t.id)?' checked':''}>${esc(t.name)}</label>`).join(''):'<span class="small">Noch keine Mannschaften angelegt.</span>'};
 const tPicked=el=>[...el.querySelectorAll('fieldset.tms input:checked')].map(i=>i.value);
-async function loadPublicTeams(){try{const r=await fetch('api.php?action=teams',{cache:'no-store'});const j=await r.json();setClub(j.club);teamsAll=j.teams||[];tBoxes('#r-teams')}catch(e){}}
+async function loadPublicTeams(){try{const r=await fetch('api.php?action=teams',{cache:'no-store'});const j=await r.json();setClub(j.club);teamsAll=j.teams||[];tBoxes('#r-teams');tBoxes('#r-coach')}catch(e){}}
 async function copy(text){try{await navigator.clipboard.writeText(text);toast('Kopiert')}catch(e){toast('Kopieren nicht möglich, bitte von Hand markieren.')}}
 
 async function api(body,extra){
@@ -120,7 +120,7 @@ function render(){
     return`<div class="prof" data-mid="${esc(m.id)}">
     ${isOwn?'':`<p class="rel" style="margin-top:0">Verknüpftes Kind</p>`}
     <form class="grid" data-upd><label class="full">Name<input data-n value="${esc(m.name)}" maxlength="60" required></label>
-    <label class="check full"><input type="checkbox" data-pl${m.player!==false?' checked':''}> Spielt selbst mit (zählt bei den Terminen)</label>${teamsAll.length?`<fieldset class="tms full"><legend>Mannschaften</legend><div>${teamsAll.map(t=>`<label><input type="checkbox" value="${esc(t.id)}"${(m.teams||[]).includes(t.id)?' checked':''}>${esc(t.name)}</label>`).join('')}</div></fieldset>`:''}
+    ${plQ('pl-'+m.id,m.player!==false,isOwn?'Für wen nutzt du die App?':'Spielt oder trainiert selbst?')}<div class="full tq"${m.player===false?' hidden':''}>${teamQ(m,isOwn?'Ich':esc(m.name.split(' ')[0]))}</div>
     <label class="full"><button class="pri" type="submit">Änderungen speichern</button></label></form>
     ${(m.roles||[]).length?`<p class="rel">Rollen: ${esc(m.roles.map(r=>ROLE_L[r]).join(', '))}</p>`:''}
     ${gs.length?`<div class="rel">Eltern: ${gs.map(g=>`${esc(nm(g))} <button class="ghost" data-unlink="${esc(m.id)}" data-par="${esc(g)}">Verknüpfung lösen</button>`).join(' ')}</div>`:''}
@@ -131,7 +131,7 @@ function render(){
   if(!anyAdm)return;
   if($('#wa-kind'))waSync();
   tBoxes('#e-teams');
-  const cnt=id=>{const ms=members.filter(m=>(m.teams||[]).includes(id)),p=ms.filter(m=>m.player!==false).length,o=ms.length-p;return(p===1?'1 Spieler':p+' Spieler')+(o?' · '+o+(o===1?' Elternteil/Betreuer':' Eltern/Betreuer'):'')};
+  const cnt=id=>{const ms=members.filter(m=>(m.teams||[]).includes(id)),tr=ms.filter(m=>m.player!==false&&(m.coach||[]).includes(id)).length,p=ms.filter(m=>m.player!==false).length-tr,o=ms.length-p-tr;return(p===1?'1 Spieler':p+' Spieler')+(tr?' · '+tr+' Trainer':'')+(o?' · '+o+(o===1?' Elternteil/Betreuer':' Eltern/Betreuer'):'')};
   $('#adm-teams').innerHTML=teamsAll.length?teamsAll.map(t=>`<li data-tid="${esc(t.id)}"><input value="${esc(t.name)}" maxlength="40" aria-label="Name der Mannschaft"><small class="small">${cnt(t.id)}</small><button class="ghost" data-rent>Umbenennen</button><button class="ghost del" data-delteam>Löschen</button></li>`).join(''):'<li><span>Noch keine Mannschaften.</span></li>';
   $('#inv').innerHTML=invites.length?invites.map(i=>`<li><code>${esc(fmtCode(i.code))}</code><small>${i.note?esc(i.note)+' · ':''}gültig bis ${new Date(i.expires*1000).toLocaleDateString('de-DE')}</small><button class="ghost" data-copyinv="${esc(i.code)}">Kopieren</button><button class="ghost" data-invnote="${esc(i.code)}">Notiz</button><button class="ghost del" data-delinv="${esc(i.code)}">Löschen</button>${editInv===i.code?`<form class="evedit" data-invnoteform="${esc(i.code)}" style="flex-basis:100%"><input data-n maxlength="60" value="${esc(i.note||'')}" placeholder="z. B. an wen du den Code geschickt hast" aria-label="Notiz"><div class="btns"><button class="pri" type="submit">Speichern</button><button class="ghost" type="button" data-invnote="${esc(i.code)}">Abbrechen</button></div></form>`:''}</li>`).join(''):'<li><small>Keine offenen Codes.</small></li>';
   $('#copy-inv').hidden=!invites.length;
@@ -152,16 +152,16 @@ function render(){
   if(!SUBS.some(x=>x[0]===admSub))admSub=(SUBS[0]||[''])[0];
   $('#adm-sub').innerHTML=SUBS.length>1?SUBS.map(([k,l,,n])=>`<button type="button" data-sub="${k}" aria-current="${k===admSub}">${l}${n!==undefined?` <span class="cnt">${n}</span>`:''}</button>`).join(''):'';
   SUBS.forEach(([k])=>{if(k!==admSub)$('#sec-'+k).hidden=true});
-  $('#adm-mem').innerHTML=[...members].sort((a,b)=>String(a.name).localeCompare(String(b.name),'de')).map(m=>{const info=[tNames(m.teams).join(', '),m.player===false?'spielt nicht':'',(m.guardians||[]).filter(g=>byId[g]).length?'Eltern: '+(m.guardians||[]).map(nm).filter(Boolean).join(', '):'',(()=>{const k=members.filter(k=>(k.guardians||[]).includes(m.id)).map(k=>k.name);return k.length?'Kinder: '+k.join(', '):''})()].filter(Boolean).join(' · ');
+  $('#adm-mem').innerHTML=[...members].sort((a,b)=>String(a.name).localeCompare(String(b.name),'de')).map(m=>{const info=[tNames((m.teams||[]).filter(t=>!(m.coach||[]).includes(t))).join(', '),(m.coach||[]).length?'Trainer: '+tNames(m.coach).join(', '):'',m.player===false?'nur für Kind/Helfer':'',(m.guardians||[]).filter(g=>byId[g]).length?'Eltern: '+(m.guardians||[]).map(nm).filter(Boolean).join(', '):'',(()=>{const k=members.filter(k=>(k.guardians||[]).includes(m.id)).map(k=>k.name);return k.length?'Kinder: '+k.join(', '):''})()].filter(Boolean).join(' · ');
     return`<li class="mem" data-rmid="${esc(m.id)}"><span>${esc(m.name)}${info?`<br><small class="small">${esc(info)}</small>`:''}</span>${has('verwaltung')?`<span class="roles">${rolesAll.map(r=>`<button class="chip" data-role="${esc(r)}" aria-pressed="${(m.roles||[]).includes(r)}">${esc(ROLE_L[r]||r)}</button>`).join('')}</span>`:''}<button class="ghost" data-mteams>Mannschaften</button>${has('verwaltung')?`<button class="ghost" data-mpar>Bearbeiten</button><button class="ghost" data-mtok>Neuer Zugangscode</button><button class="ghost del" data-delmem="${esc(m.id)}">Entfernen</button>`:''}
     ${editPar===m.id?(()=>{const kidsOf=members.filter(k=>(k.guardians||[]).includes(m.id)).map(k=>k.id),others=[...members].filter(x=>x.id!==m.id),box=(arr,sel)=>arr.map(x=>`<label><input type="checkbox" value="${esc(x.id)}"${sel.includes(x.id)?' checked':''}>${esc(x.name)}</label>`).join('');
       return`<form class="evedit grid" data-mparform style="flex-basis:100%"><label class="full">Name<input data-n value="${esc(m.name)}" maxlength="60" required></label>
-      <label class="check full"><input type="checkbox" data-pl${m.player!==false?' checked':''}> Spielt selbst mit (Haken raus bei Eltern, Fahrern, Betreuern)</label>
+      ${plQ('mpl-'+m.id,m.player!==false,'Wofür nutzt '+esc(m.name.split(' ')[0])+' die App?')}
       <fieldset class="tms full" data-c><legend>Ist Elternteil von (darf für diese Kinder zu- und absagen)</legend><div style="max-height:220px;overflow:auto">${box(others.sort((a,b)=>(a.player===false)-(b.player===false)||String(a.name).localeCompare(String(b.name),'de')),kidsOf)}</div></fieldset>
       <fieldset class="tms full" data-pg><legend>Hat als Eltern (diese dürfen für die Person zu- und absagen)</legend><div style="max-height:220px;overflow:auto">${box(others.sort((a,b)=>(a.player!==false)-(b.player!==false)||String(a.name).localeCompare(String(b.name),'de')),m.guardians||[])}</div></fieldset>
       <div class="btns full"><button class="pri" type="submit">Speichern</button><button class="ghost" type="button" data-mpar>Abbrechen</button></div></form>`})():''}
     ${newTok.id===m.id?`<div class="evedit" style="flex-basis:100%"><b>Neuer Zugangscode für ${esc(m.name)}</b><p class="small" style="margin:4px 0">Der alte Code gilt nicht mehr. Schick diese Nachricht an ${esc(m.name.split(' ')[0])} oder die Eltern. Wer auf den Link tippt, ist sofort angemeldet.</p><textarea id="tok-text" rows="6" style="width:100%" readonly>${esc(newTok.text)}</textarea><div class="btns"><button class="pri" type="button" id="tok-copy">Kopieren</button><a class="ghost btnlink" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(newTok.text)}">In WhatsApp öffnen</a><button class="ghost" type="button" id="tok-close">Fertig</button></div></div>`:''}
-    ${editMem===m.id?`<form class="evedit" data-mtform style="flex-basis:100%"><fieldset class="tms"><legend>Mannschaften von ${esc(m.name)}</legend><div>${teamsAll.length?teamsAll.map(t=>`<label><input type="checkbox" value="${esc(t.id)}"${(m.teams||[]).includes(t.id)?' checked':''}>${esc(t.name)}</label>`).join(''):'<span class="small">Noch keine Mannschaften angelegt.</span>'}</div></fieldset><div class="btns"><button class="pri" type="submit">Speichern</button><button class="ghost" type="button" data-mteams>Abbrechen</button></div></form>`:''}</li>`}).join('')||'<li><span>Noch hat sich niemand angemeldet.</span></li>';
+    ${editMem===m.id?`<form class="evedit grid" data-mtform style="flex-basis:100%">${teamsAll.length?teamQ(m,esc(m.name)):'<span class="small">Noch keine Mannschaften angelegt.</span>'}<div class="btns"><button class="pri" type="submit">Speichern</button><button class="ghost" type="button" data-mteams>Abbrechen</button></div></form>`:''}</li>`}).join('')||'<li><span>Noch hat sich niemand angemeldet.</span></li>';
 }
 let editInv='',tokMap={},visibleEv=()=>true,editEv='',editMem='',editPar='',newTok={},evAllOpen=false,admSub=ss.get('rhf-sub')||'ev';
 const tokenFor=id=>tokMap[id]||'';
@@ -169,6 +169,14 @@ const RIDE_TYPES=['Spiel','Turnier','Sonstiges'];
 function rel_(e){const et=e.teams||[];return members.filter(m=>m.player!==false&&(!et.length||(m.teams||[]).some(t=>et.includes(t))))}
 function until(d){const n=Math.round((d-today())/86400000);return n===0?'heute':n===1?'morgen':n>1&&n<14?`in ${n} Tagen`:''}
 function initials(n){return String(n||'?').split(/\s+/).map(x=>x[0]).slice(0,2).join('').toUpperCase()}
+// „Für wen nutzt du die App?“ als klare Frage mit zwei Antworten (statt eines Häkchens, das man herausnehmen muss).
+const plQ=(name,val,legend)=>`<fieldset class="tms pq full" data-pqf><legend>${legend}</legend><div><label><input type="radio" data-pl name="${name}" value="1" required${val===true?' checked':''}>Für mich: Ich spiele oder trainiere selbst</label><label><input type="radio" data-pl name="${name}" value="0" required${val===false?' checked':''}>Nur für mein Kind oder als Helfer (z. B. Fahrer)</label></div></fieldset>`;
+const plVal=f=>(f.querySelector('[data-pl]:checked')||{}).value==='1';
+// Spieler oder Trainer je Gruppe: zwei Listen „Ich spiele in“ und „Ich trainiere“.
+const teamQ=(m,who)=>teamsAll.length?`<fieldset class="tms full" data-tp><legend>${who} spielt in</legend><div>${teamsAll.map(t=>`<label><input type="checkbox" value="${esc(t.id)}"${(m.teams||[]).includes(t.id)&&!(m.coach||[]).includes(t.id)?' checked':''}>${esc(t.name)}</label>`).join('')}</div></fieldset><fieldset class="tms full" data-tc><legend>${who} trainiert</legend><div>${teamsAll.map(t=>`<label><input type="checkbox" value="${esc(t.id)}"${(m.coach||[]).includes(t.id)?' checked':''}>${esc(t.name)}</label>`).join('')}</div></fieldset>`:'';
+const teamPick=f=>{const g=sel=>[...f.querySelectorAll(sel+' input:checked')].map(i=>i.value),coach=g('[data-tc]');return{teams:[...new Set([...g('[data-tp]'),...coach])],coach}};
+// Ist jemand bei diesem Termin Trainer? Ja, wenn er alle betroffenen Gruppen trainiert und in keiner davon spielt.
+const coachAt=(m,e)=>{const c=m.coach||[];if(!c.length)return false;const et=e.teams||[],inter=(m.teams||[]).filter(t=>!et.length||et.includes(t));return inter.length>0&&inter.every(t=>c.includes(t))};
 function card(e){
   const d=pd(e.date),past=d<today()||!!e.cancelled,byId=Object.fromEntries(members.map(m=>[m.id,m])),nm=id=>(byId[id]||{}).name||'';
   const et=e.teams||[],rel=rel_(e);
@@ -176,7 +184,7 @@ function card(e){
   answers.filter(a=>a.eventId===e.id).forEach(a=>amap[a.memberId]=a);
   rel.forEach(m=>{const a=amap[m.id];by[a&&by[a.status]?a.status:'offen'].push({m,a})});
   const n=rel.length||1,w=k=>(by[k].length/n*100).toFixed(1)+'%';
-  const li=arr=>arr.length?arr.map(({m,a})=>`<li><span class="av">${esc(initials(m.name))}</span><span>${esc(m.name)}${a&&a.comment?`<em>${esc(a.comment)}</em>`:''}</span></li>`).join(''):'<li class="none">–</li>';
+  const li=arr=>arr.length?arr.map(({m,a})=>`<li><span class="av">${esc(initials(m.name))}</span><span>${esc(m.name)}${coachAt(m,e)?' <small class="tr">Trainer</small>':''}${a&&a.comment?`<em>${esc(a.comment)}</em>`:''}</span></li>`).join(''):'<li class="none">–</li>';
   // Wer aus meiner Familie antwortet für diesen Termin?
   const people=actAs.map(id=>byId[id]).filter(m=>m&&(rel.some(r=>r.id===m.id)||amap[m.id]));
   const ansRows=past?'':people.length?people.map(m=>{const a=amap[m.id]||{};return`<div class="prow" data-mid="${esc(m.id)}">
@@ -231,7 +239,7 @@ function card(e){
   <div class="body">
     ${e.note?`<div class="note2">${esc(e.note)}</div>`:''}
     <div class="cnt" aria-hidden="true"><i style="width:${w('ja')};background:var(--yes)"></i><i style="width:${w('vielleicht')};background:var(--may)"></i><i style="width:${w('nein')};background:var(--no)"></i></div>
-    <div class="sum"><span class="s-yes"><b>${by.ja.length}</b> dabei</span><span class="s-may"><b>${by.vielleicht.length}</b> vielleicht</span><span class="s-no"><b>${by.nein.length}</b> abgesagt</span><span><b>${by.offen.length}</b> offen</span></div>
+    <div class="sum"><span class="s-yes">${rel.some(m=>coachAt(m,e))?`<b>${by.ja.filter(x=>!coachAt(x.m,e)).length}</b> Spieler · <b>${by.ja.filter(x=>coachAt(x.m,e)).length}</b> Trainer`:`<b>${by.ja.length}</b>`} dabei</span><span class="s-may"><b>${by.vielleicht.length}</b> vielleicht</span><span class="s-no"><b>${by.nein.length}</b> abgesagt</span><span><b>${by.offen.length}</b> offen</span></div>
     ${ansRows}
     <details data-x="w"${openX[e.id+'w']?' open':''}><summary>👥 Wer kommt? <span class="pill">${by.ja.length} von ${rel.length}</span></summary><div class="who">
       <div><h4>Dabei</h4><ul>${li(by.ja)}</ul></div><div><h4>Vielleicht</h4><ul>${li(by.vielleicht)}</ul></div>
@@ -278,7 +286,7 @@ function confirmBtn(b,fn,label){
 }
 async function register(code,name,teamIds,errEl,extra){
   errEl.textContent='';
-  try{const asChild=extra?.asChildOf;const j=await api({action:'register',invite:code,name,teams:teamIds,player:extra?.player!==false,...(asChild?{asChildOf:asChild}:{})},asChild?{vs:''}:{tokens:[],vs:''});
+  try{const asChild=extra?.asChildOf;const j=await api({action:'register',invite:code,name,teams:teamIds,player:extra?.player!==false,coach:extra?.coach||[],...(asChild?{asChildOf:asChild}:{})},asChild?{vs:''}:{tokens:[],vs:''});
     tokens.push(j.token);saveTokens();tokMap[j.id]=j.token;me=j.id;ls.set('rhf-me',me);toast('Willkommen, '+name+'!');await refresh();return true}
   catch(e){errEl.textContent=e.msg;return false}
 }
@@ -362,9 +370,10 @@ document.addEventListener('click',async ev=>{
 document.addEventListener('toggle',ev=>{const d=ev.target;if(d.tagName==='DETAILS'&&d.dataset.x){const a=d.closest('[data-ev]');if(a)openX[a.dataset.ev+d.dataset.x]=d.open}},true);
 document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.matches('[data-cm]')){ev.preventDefault();ev.target.parentElement.querySelector('[data-savecm]').click()}});
 document.addEventListener('change',ev=>{if(ev.target.id==='teamsel'){team=ev.target.value;teamSet=true;render();return}if(ev.target.id==='imp-file'){readImport(ev.target.files[0]);return}if(ev.target.dataset.invf){const k=ev.target.dataset.invf;invF[k]=ev.target.type==='checkbox'?ev.target.checked:ev.target.value;renderInv();return}if(ev.target.id==='me'){me=ev.target.value;ls.set('rhf-me',me);render()}});
+document.addEventListener('change',ev=>{const r=ev.target;if(r.matches?.('[data-pl]')){const f=r.closest('form'),tq=f&&f.querySelector('.tq');if(tq)tq.hidden=r.value!=='1'}});
 document.addEventListener('submit',async ev=>{
   const f=ev.target;ev.preventDefault();
-  if(f.id==='g-reg')register($('#r-code').value,$('#r-name').value.trim(),tPicked(f),$('#r-err'),{player:$('#r-player').checked});
+  if(f.id==='g-reg'){const pl=plVal(f),tp=pl?teamPick(f):{teams:[],coach:[]};register($('#r-code').value,$('#r-name').value.trim(),tp.teams,$('#r-err'),{player:pl,coach:tp.coach})}
   else if(f.id==='f-reg2'){const asChildOf=myIds.length&&$('#r2-child').checked?($('#l-parent').value||myIds[0]):null;
     if(await register($('#r2-code').value,$('#r2-name').value.trim(),tPicked(f),$('#r2-err'),{asChildOf})){f.reset();tBoxes('#r2-teams',[])}}
   else if(f.id==='f-mail'){const v=$('#m-mail').value.trim();await act({action:'setRemindEmail',memberId:myIds[0],email:v},v?'E-Mail gespeichert':'E-Mail gelöscht')}
@@ -375,8 +384,8 @@ document.addEventListener('submit',async ev=>{
     try{const j=await api(null,{tokens:[t],vs:''});if(!(j.me||[]).length)throw{msg:'Code unbekannt.'};if(!tokens.includes(t))tokens.push(t);saveTokens();refresh()}catch(e){$('#t-err').textContent=e.status===401?'Diesen Zugangscode gibt es nicht.':e.msg}}
   else if(f.id==='g-vs'){const v=$('#g-vscode').value,err=$('#gv-err');err.textContent='';
     try{const j=await api({action:'checkAdmin'},{vs:v,sess:''});sess=j.session;ss.set('rhf-sess',sess);f.reset();await refresh();toast('Notfallzugang aktiv')}catch(e){err.textContent=e.msg}}
-  else if(f.hasAttribute('data-mparform')){const id=f.closest('[data-rmid]').dataset.rmid;editPar='';const pick=sel=>[...f.querySelectorAll(sel+' input:checked')].map(i=>i.value);act({action:'editMember',memberId:id,name:f.querySelector('[data-n]').value.trim(),player:f.querySelector('[data-pl]').checked,guardians:pick('[data-pg]'),children:pick('[data-c]')},'Gespeichert')}
-  else if(f.hasAttribute('data-mtform')){const id=f.closest('[data-rmid]').dataset.rmid;editMem='';act({action:'setMemberTeams',memberId:id,teams:tPicked(f)},'Mannschaften gespeichert')}
+  else if(f.hasAttribute('data-mparform')){const id=f.closest('[data-rmid]').dataset.rmid;editPar='';const pick=sel=>[...f.querySelectorAll(sel+' input:checked')].map(i=>i.value);act({action:'editMember',memberId:id,name:f.querySelector('[data-n]').value.trim(),player:plVal(f),guardians:pick('[data-pg]'),children:pick('[data-c]')},'Gespeichert')}
+  else if(f.hasAttribute('data-mtform')){const id=f.closest('[data-rmid]').dataset.rmid;editMem='';act({action:'setMemberTeams',memberId:id,...teamPick(f)},'Mannschaften gespeichert')}
   else if(f.hasAttribute('data-evedit')){const g=k=>f.querySelector(`[name=${k}]`);const id=f.closest('[data-eid]').dataset.eid;editEv='';
     act({action:'updateEvent',id,type:g('type').value,teams:tPicked(f),date:g('date').value,time:g('time').value,meet:g('meet').value,end:g('end').value,title:g('title').value.trim(),place:g('place').value.trim(),note:g('note').value.trim(),cancelled:g('cancelled').checked},'Termin geändert')}
   else if(f.hasAttribute('data-offer')){const art=f.closest('[data-ev]'),g=k=>f.querySelector(`[name=${k}]`);
@@ -392,7 +401,7 @@ document.addEventListener('submit',async ev=>{
   else if(f.id==='g-adm'){const err=$('#a-err');err.textContent='';
     try{const j=await api({action:'adminLogin',user:$('#a-user').value,password:$('#a-pw').value},{sess:'',vs:''});sess=j.session;ss.set('rhf-sess',sess);f.reset();await refresh();toast('Willkommen, '+j.name)}catch(e){err.textContent=e.msg}}
   else if(f.hasAttribute('data-login')){act({action:'setLogin',memberId:f.dataset.login,user:f.querySelector('[data-lu]').value.trim(),password:f.querySelector('[data-lp]').value},'Verwaltungs-Zugang gespeichert')}
-  else if(f.hasAttribute('data-upd')){const id=f.closest('[data-mid]').dataset.mid;act({action:'updateMe',memberId:id,name:f.querySelector('[data-n]').value.trim(),teams:tPicked(f),player:f.querySelector('[data-pl]').checked},'Profil gespeichert')}
+  else if(f.hasAttribute('data-upd')){const id=f.closest('[data-mid]').dataset.mid;act({action:'updateMe',memberId:id,name:f.querySelector('[data-n]').value.trim(),player:plVal(f),...teamPick(f)},'Profil gespeichert')}
   else if(f.id==='f-team'){const r=await act({action:'addTeam',name:$('#t-name').value.trim()},'Mannschaft angelegt');if(r)$('#t-name').value=''}
   else if(f.id==='f-wa'){const tr=$('#wa-kind').value==='tr',fam=$('#wa-kind').value==='fam',par=$('#wa-kind').value==='par',kids=fam?+$('#wa-kids').value:0;
     const child=par?members.find(m=>m.id===$('#wa-child').value):null;
@@ -400,12 +409,12 @@ document.addEventListener('submit',async ev=>{
     const c=j.codes.map(fmtCode),url=location.origin+location.pathname.replace(/[^/]*$/,''),exp=(invites.find(i=>i.code===j.codes[0])||{}).expires,bis=exp?new Date(exp*1000).toLocaleDateString('de-DE'):'';
     const L=[`Hallo! Wir haben jetzt unsere eigene App: die Teamkabine, für Training, Termine und alles rund um die Abteilung.`,'',`Warum eine eigene App? Sie gehört der Abteilung selbst und läuft auf unserer eigenen Vereinsseite. Es gibt keine Werbung und kein Tracking, und deine Daten werden nicht weitergegeben. Sie dienen nur der Organisation in unserer Abteilung. Dein Profil und deine Antworten kannst du jederzeit selbst löschen.`,'',`So meldest du dich an:`,'',
       `1. Tippe auf diesen Link. Dein Einladungscode ist darin schon enthalten, du musst ihn nicht abschreiben:`,`   ${url}?code=${c[0]}`,`   (Falls das Feld doch leer ist, gib diesen Code ein: ${c[0]})`];
-    if(par){L.splice(L.length,0,`2. Gib deinen eigenen Namen ein, nicht den deines Kindes, und nimm den Haken bei „Ich spiele selbst mit“ heraus.`,'',child?`Du wirst dabei automatisch mit dem Account von ${child.name} verknüpft und kannst gleich für ${child.name.split(' ')[0]} zu- und absagen.`:`Wir verknüpfen dich anschließend mit dem Account deines Kindes, dann kannst du für dein Kind zu- und absagen.`,...(child?[]:['',`Es geht auch ohne uns: Dein Kind hat ja schon einen Account. Dort tippt es unter „Mein Profil“ auf „Zugangscode für weiteres Gerät“ und schickt dir den Code. Du gibst ihn bei dir unter „Mein Profil“ > „Kind verknüpfen“ ein, fertig.`]))}
-    else if(fam){L.push(`2. Gib deinen eigenen Namen ein und nimm den Haken bei „Ich spiele selbst mit“ heraus.`,`3. Tippe auf „Mein Profil“ und dann unten auf „Weitere Person anmelden“. Gib dort den Code deines Kindes und seinen Namen ein, wähle seine Gruppe und lass „Das ist mein Kind“ angehakt.`);
+    if(par){L.splice(L.length,0,`2. Bei „Für wen nutzt du die App?“ wähle „Nur für mein Kind oder als Helfer“. Gib dann deinen eigenen Namen ein, nicht den deines Kindes.`,'',child?`Du wirst dabei automatisch mit dem Account von ${child.name} verknüpft und kannst gleich für ${child.name.split(' ')[0]} zu- und absagen.`:`Wir verknüpfen dich anschließend mit dem Account deines Kindes, dann kannst du für dein Kind zu- und absagen.`,...(child?[]:['',`Es geht auch ohne uns: Dein Kind hat ja schon einen Account. Dort tippt es unter „Mein Profil“ auf „Zugangscode für weiteres Gerät“ und schickt dir den Code. Du gibst ihn bei dir unter „Mein Profil“ > „Kind verknüpfen“ ein, fertig.`]))}
+    else if(fam){L.push(`2. Bei „Für wen nutzt du die App?“ wähle „Nur für mein Kind oder als Helfer“, außer du spielst oder trainierst selbst. Gib dann deinen eigenen Namen ein.`,`3. Tippe auf „Mein Profil“ und dann unten auf „Weitere Person anmelden“. Gib dort den Code deines Kindes und seinen Namen ein, wähle seine Gruppe und lass „Das ist mein Kind“ angehakt.`);
       c.slice(1).forEach((k,i)=>L.push(`   Code für ${kids>1?(i+1)+'. Kind':'dein Kind'}: ${k}`));
       L.push('',`Hat dein Kind schon einen eigenen Account in der Teamkabine? Dann brauchst du für dieses Kind keinen Code von uns: Dein Kind tippt in seinem Account unter „Mein Profil“ auf „Zugangscode für weiteres Gerät“ und schickt dir den Code. Du gibst ihn bei dir unter „Mein Profil“ > „Kind verknüpfen“ ein.`)}
-    else if(tr){L.push(`2. Gib deinen Namen ein und wähle die Gruppen, die du trainierst. Spielst du nicht selbst mit, nimm den Haken bei „Ich spiele selbst mit“ heraus.`,`3. Du bekommst dabei automatisch die Rolle Trainerin bzw. Trainer. Tippe danach auf „Mein Profil“ und lege unter „Zugang zur Verwaltung“ einen Benutzernamen und ein Passwort fest.`,`4. Mit diesen Daten meldest du dich auf der Verwaltungsseite an:`,`   ${url}admin.html`,'',`Dort legst du Termine an, erzeugst Einladungen und ordnest Mitglieder den Gruppen zu.`)}
-    else L.push(`2. Gib deinen Namen ein und wähle deine Gruppe.`);
+    else if(tr){L.push(`2. Bei „Für wen nutzt du die App?“ wähle „Für mich: Ich spiele oder trainiere selbst“. Gib deinen Namen ein und hake unter „Ich trainiere“ deine Gruppen an. Spielst du irgendwo selbst mit, hake diese Gruppe unter „Ich spiele in“ an.`,`3. Du bekommst dabei automatisch die Rolle Trainerin bzw. Trainer. Tippe danach auf „Mein Profil“ und lege unter „Zugang zur Verwaltung“ einen Benutzernamen und ein Passwort fest.`,`4. Mit diesen Daten meldest du dich auf der Verwaltungsseite an:`,`   ${url}admin.html`,'',`Dort legst du Termine an, erzeugst Einladungen und ordnest Mitglieder den Gruppen zu.`)}
+    else L.push(`2. Bei „Für wen nutzt du die App?“ wähle „Für mich: Ich spiele oder trainiere selbst“. Gib dann deinen Namen ein und hake unter „Ich spiele in“ deine Gruppe an.`);
     L.push('',`Danach kannst du bei jedem Training und Termin mit einem Klick zu- oder absagen.`,`Jeder Code gilt nur einmal${bis?' und bis zum '+bis:''}. Bitte nicht weitergeben.`);
     const txt=L.join('\n');$('#wa-text').value=txt;$('#wa-open').href='https://wa.me/?text='+encodeURIComponent(txt);$('#wa-out').hidden=false;copy(txt)}
   else if(f.dataset.invnoteform){const c=f.dataset.invnoteform;editInv='';act({action:'setInviteNote',code:c,note:f.querySelector('[data-n]').value.trim()},'Notiz gespeichert')}
@@ -450,7 +459,7 @@ $('#push-box').addEventListener('click',async ev=>{const b=ev.target.closest('bu
   finally{pushBusy=false;pushUI()}});
 function waSync(){$('#wa-kind [data-vw]').hidden=$('#wa-kind [data-vw]').disabled=!perms.includes('verwaltung');if($('#wa-kind').value==='tr'&&!perms.includes('verwaltung'))$('#wa-kind').value='pl';const k=$('#wa-kind').value;$('#wa-kids-wrap').hidden=k!=='fam';$('#wa-child-wrap').hidden=k!=='par'||!perms.includes('verwaltung');if(k==='par'&&perms.includes('verwaltung'))$('#wa-child').innerHTML='<option value="">(später selbst verknüpfen)</option>'+[...members].filter(m=>m.player!==false).sort((a,b)=>String(a.name).localeCompare(String(b.name),'de')).map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}
 $('#wa-kind').addEventListener('change',waSync);
-$('#r-player').addEventListener('change',()=>{$('#r-name').placeholder=$('#r-player').checked?'Dein Name (so sehen ihn die anderen)':'Dein eigener Name, nicht der deines Kindes'});
+$('#r-pq').addEventListener('change',()=>{$('#r-tq').hidden=$('#r-pq input:checked').value!=='1';$('#r-name').placeholder=$('#r-pq input:checked').value==='1'?'Dein Name (so sehen ihn die anderen)':'Dein eigener Name, nicht der deines Kindes'});
 // Einladungscode aus dem Link übernehmen und sofort aus der Adresszeile entfernen (nicht in Verlauf, Lesezeichen, Screenshots).
 const qp=new URLSearchParams(location.search),inv=qp.get('code');if(inv){$('#r-code').value=inv;qp.delete('code');try{history.replaceState(null,'',location.pathname+(qp.toString()?'?'+qp:'')+location.hash)}catch(e){}}
 async function redeem(code){const j=await api({action:'redeemHandover',code},{tokens:[],vs:''});tokens=[...new Set([...tokens,j.token])];saveTokens();toast('Angemeldet');await refresh()}
