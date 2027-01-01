@@ -7,7 +7,7 @@ EINRICHTUNG (einmalig, ca. 10 Minuten, im Plesk)
 1. Plesk öffnen > Websites & Domains > Dateien (Dateimanager).
 2. In den Ordner "httpdocs" wechseln.
 3. Dort zusagen.zip hochladen, auf die ZIP-Datei klicken > "Dateien extrahieren".
-   Es entsteht der Ordner "zusagen" mit index.html, api.php, config.php usw.
+   Es entsteht der Ordner "zusagen" mit index.php, app.html, api.php, config.php usw.
    Die ZIP-Datei danach löschen.
 4. zusagen/config.php öffnen (Bearbeiten) und einen eigenen VORSTANDSCODE
    eintragen (mind. 8 Zeichen, nur als Notfallzugang für die Leitung). Speichern.
